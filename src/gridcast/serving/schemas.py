@@ -1,0 +1,181 @@
+"""Response shapes of the public API; the web client generates its types from them."""
+
+from datetime import date, datetime
+
+from pydantic import BaseModel, Field
+
+
+class ZoneInfo(BaseModel):
+    """One electricity system."""
+
+    key: str
+    name: str
+    timezone: str
+    model: str
+    mape: float
+    mase: float
+    operator_mape: float | None
+
+
+class HourPoint(BaseModel):
+    """One hour of a forecast with everything known about it."""
+
+    ts: datetime
+    hour: int
+    actual: float | None
+    operator: float | None
+    temperature: float | None
+    q025: float
+    q10: float
+    q25: float
+    q50: float
+    q75: float
+    q90: float
+    q975: float
+
+
+class DayForecast(BaseModel):
+    """The forecast of one local day."""
+
+    zone: str
+    day: date
+    issued_at: datetime
+    timezone: str
+    holiday: str | None
+    abnormal: str | None
+    peak: float
+    peak_hour: int
+    energy: float = Field(description="Forecast energy of the day, MWh")
+    mape: float | None
+    operator_mape: float | None
+    naive_mape: float | None
+    hours: list[HourPoint]
+
+
+class ZoneOverview(BaseModel):
+    """The next day of one zone compared with what is normal for the season."""
+
+    key: str
+    name: str
+    peak: float
+    peak_hour: int
+    energy: float
+    versus_normal: float = Field(description="Forecast energy against the seasonal normal, percent")
+    yesterday_mape: float | None
+    shape: list[float]
+
+
+class Overview(BaseModel):
+    """Everything on the first screen."""
+
+    day: date
+    first_day: date
+    last_day: date
+    zones: list[ZoneOverview]
+
+
+class ModelScore(BaseModel):
+    """One model in one zone over the evaluation year."""
+
+    model: str
+    label: str
+    family: str
+    zone: str
+    mae: float
+    rmse: float
+    mape: float
+    smape: float
+    mase: float
+    crps: float | None
+    coverage_80: float | None
+    coverage_95: float | None
+    better_than_naive: bool | None = Field(
+        description="Diebold-Mariano at 5 % against the weekly seasonal naive"
+    )
+
+
+class HeatCell(BaseModel):
+    """Mean error of one weekday and hour."""
+
+    weekday: int
+    hour: int
+    mape: float
+
+
+class DayError(BaseModel):
+    """Mean error of one day."""
+
+    day: date
+    mape: float
+    holiday: str | None
+
+
+class ErrorGroup(BaseModel):
+    """Mean error of one group of hours."""
+
+    group: str
+    label: str
+    mape: float
+    hours: int
+
+
+class ResidualBin(BaseModel):
+    """One bar of the error distribution."""
+
+    centre: float
+    share: float
+
+
+class Backtest(BaseModel):
+    """Error analysis of one model in one zone."""
+
+    zone: str
+    model: str
+    start: date
+    end: date
+    mape: float
+    bias: float
+    heatmap: list[HeatCell]
+    days: list[DayError]
+    groups: list[ErrorGroup]
+    residuals: list[ResidualBin]
+
+
+class ScenarioRequest(BaseModel):
+    """What to change about a day."""
+
+    zone: str
+    day: date
+    temperature_change: float = Field(0, ge=-8, le=8)
+    holiday: bool = False
+
+
+class Scenario(BaseModel):
+    """The same day with and without the change."""
+
+    zone: str
+    day: date
+    base: list[float]
+    changed: list[float]
+    hours: list[datetime]
+    peak_change: float
+    energy_change: float
+    evening_peak_change: float
+
+
+class QualityDay(BaseModel):
+    """One local day of the history."""
+
+    day: date
+    hours: int
+    expected: int
+    status: str
+
+
+class Quality(BaseModel):
+    """Completeness of one zone's history."""
+
+    zone: str
+    complete_days: int
+    total_days: int
+    days: list[QualityDay]
