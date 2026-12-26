@@ -45,7 +45,7 @@ train = [
   "peft",
   "statsforecast>=2.1",
   "timesfm>=3.0",
-  "tirex-ts>=1.4",
+  "tirex-2>=0.5",
   "torch>=2.16",
 ]
 
@@ -78,7 +78,7 @@ ignore = ["D203", "D213", "D105", "D107"]
 
 [tool.ruff.lint.pylint]
 max-args = 7
-max-positional-args = 6
+max-positional-args = 7
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "D", "PLR2004"]
@@ -89,7 +89,7 @@ packages = ["gridcast"]
 mypy_path = "src"
 
 [[tool.mypy.overrides]]
-module = ["lightgbm.*", "sklearn.*", "scipy.*", "apscheduler.*", "holidays.*", "pyarrow.*"]
+module = ["lightgbm.*", "sklearn.*", "scipy.*", "apscheduler.*", "holidays.*", "pyarrow.*", "neuralforecast.*", "torch.*", "chronos.*", "timesfm.*", "tirex2.*", "huggingface_hub.*", "pandas.*", "catboost.*", "optuna.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
