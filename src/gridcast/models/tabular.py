@@ -1,0 +1,201 @@
+"""Models that read one feature row per target hour, trained on all zones together.
+
+Zones differ in size by a factor of ten thousand, so every model predicts the logarithm of demand
+relative to the recent level of the same weekday and hour. One model can then share what it
+learns about weather and holidays between zones.
+"""
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Any, Protocol, Self
+
+import lightgbm as lgb
+import numpy as np
+import numpy.typing as npt
+import polars as pl
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import Ridge
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import SplineTransformer, StandardScaler
+
+from gridcast.features.build import TARGET, feature_names
+from gridcast.zones import ZONES
+
+Array = npt.NDArray[np.float64]
+
+REFERENCE = "same_weekday_mean"
+_RELATIVE_PREFIXES = (
+    "lag_",
+    "hour_mean",
+    "level_",
+    "last_day",
+    "last_known",
+    "same_weekday_spread",
+)
+_ZONE_CODE = {key: code for code, key in enumerate(ZONES)}
+
+
+def relative_matrix(frame: pl.DataFrame) -> pl.DataFrame:
+    """Express every demand feature relative to the reference level; add the zone and hour."""
+    columns = []
+    for name in feature_names(frame):
+        if name == REFERENCE:
+            continue
+        column = pl.col(name)
+        if name.startswith(_RELATIVE_PREFIXES):
+            column = column / pl.col(REFERENCE)
+        columns.append(column.cast(pl.Float32).alias(name))
+    return frame.select(
+        *columns,
+        pl.col("hour").cast(pl.Float32),
+        pl.col("zone").replace_strict(_ZONE_CODE, return_dtype=pl.Float32),
+    )
+
+
+def relative_target(frame: pl.DataFrame) -> Array:
+    """Return ``log(demand / reference)``."""
+    ratio: Array = np.log(frame[TARGET].to_numpy() / frame[REFERENCE].to_numpy())
+    return ratio
+
+
+def recency_weight(days: pl.Series, newest: date, half_life_days: float | None) -> Array | None:
+    """Return weights that halve every ``half_life_days``; ``None`` weighs all rows equally."""
+    if half_life_days is None:
+        return None
+    age = (pl.Series([newest]).item() - days).dt.total_days().to_numpy()
+    weight: Array = np.power(0.5, age / half_life_days)
+    return weight
+
+
+class TabularModel(Protocol):
+    """Fits on feature rows and returns the median forecast in megawatts."""
+
+    def fit(self, train: pl.DataFrame) -> Self:
+        """Learn from rows that contain the target."""
+        ...
+
+    def predict(self, rows: pl.DataFrame) -> Array:
+        """Forecast rows that do not contain the target."""
+        ...
+
+
+GBM_PARAMETERS: Mapping[str, Any] = {
+    "objective": "l1",
+    "learning_rate": 0.05,
+    "num_leaves": 127,
+    "min_data_in_leaf": 60,
+    "feature_fraction": 0.6,
+    "bagging_fraction": 0.8,
+    "bagging_freq": 1,
+    "lambda_l2": 5.0,
+    "max_bin": 255,
+    "verbosity": -1,
+    "seed": 7,
+}
+CATEGORICAL = ("zone", "weekday", "month")
+
+
+@dataclass
+class GradientBoosting:
+    """LightGBM on the relative target."""
+
+    parameters: Mapping[str, Any] = field(default_factory=lambda: GBM_PARAMETERS)
+    rounds: int = 900
+    half_life_days: float | None = None
+    threads: int = 0
+    drop: tuple[str, ...] = ()
+    booster: lgb.Booster | None = None
+
+    def _matrix(self, frame: pl.DataFrame) -> pl.DataFrame:
+        return relative_matrix(frame).drop(self.drop)
+
+    def fit(self, train: pl.DataFrame) -> Self:
+        """Train on every zone at once."""
+        usable = train.filter(pl.col(REFERENCE).is_not_nan() & (pl.col(TARGET) > 0))
+        matrix = self._matrix(usable)
+        newest = usable["day"].max()
+        assert isinstance(newest, date)  # noqa: S101 - narrows the polars scalar type
+        data = lgb.Dataset(
+            matrix.to_numpy(),
+            relative_target(usable),
+            weight=recency_weight(usable["day"], newest, self.half_life_days),
+            feature_name=matrix.columns,
+            categorical_feature=[c for c in CATEGORICAL if c in matrix.columns],
+            free_raw_data=True,
+        )
+        parameters = {**self.parameters, "num_threads": self.threads}
+        self.booster = lgb.train(parameters, data, num_boost_round=self.rounds)
+        return self
+
+    def predict(self, rows: pl.DataFrame) -> Array:
+        """Forecast in megawatts."""
+        if self.booster is None:
+            raise RuntimeError("Call fit before predict")
+        relative = np.asarray(self.booster.predict(self._matrix(rows).to_numpy()))
+        forecast: Array = np.exp(relative) * rows[REFERENCE].to_numpy()
+        return forecast
+
+
+@dataclass
+class PerZoneScikit:
+    """A scikit-learn regressor per zone on the same relative features."""
+
+    make: Callable[[], Any]
+    history_days: int = 1100
+    fitted: dict[str, Any] = field(default_factory=dict)
+
+    @staticmethod
+    def _matrix(frame: pl.DataFrame) -> npt.NDArray[np.float32]:
+        weekday = [(pl.col("weekday") == d).cast(pl.Float32).alias(f"w{d}") for d in range(7)]
+        extra = frame.select(*weekday)
+        return np.hstack([relative_matrix(frame).drop("zone").to_numpy(), extra.to_numpy()])
+
+    def fit(self, train: pl.DataFrame) -> Self:
+        """Train one regressor per zone on the most recent years."""
+        for (zone,), part in train.group_by("zone"):
+            newest = part["day"].max()
+            usable = part.filter(
+                (pl.lit(newest) - pl.col("day")).dt.total_days() <= self.history_days,
+                pl.col(REFERENCE).is_not_nan(),
+                pl.col(TARGET) > 0,
+            )
+            self.fitted[str(zone)] = self.make().fit(self._matrix(usable), relative_target(usable))
+        return self
+
+    def predict(self, rows: pl.DataFrame) -> Array:
+        """Forecast in megawatts."""
+        out = np.empty(rows.height)
+        zones = rows["zone"].to_numpy()
+        for zone in np.unique(zones):
+            mask = zones == zone
+            part = rows.filter(pl.Series(mask))
+            relative = self.fitted[str(zone)].predict(self._matrix(part))
+            out[mask] = np.exp(relative) * part[REFERENCE].to_numpy()
+        return out
+
+
+def ridge() -> PerZoneScikit:
+    """Return a regularised linear model on spline-expanded features."""
+    return PerZoneScikit(
+        lambda: make_pipeline(
+            SimpleImputer(strategy="median", keep_empty_features=True),
+            StandardScaler(),
+            SplineTransformer(n_knots=6, degree=3, extrapolation="linear"),
+            Ridge(alpha=30.0),
+        )
+    )
+
+
+def random_forest() -> PerZoneScikit:
+    """Return a random forest of moderate depth."""
+    return PerZoneScikit(
+        lambda: make_pipeline(
+            SimpleImputer(strategy="median", keep_empty_features=True),
+            RandomForestRegressor(
+                n_estimators=150, min_samples_leaf=5, max_features=0.33, n_jobs=8, random_state=7
+            ),
+        ),
+        history_days=730,
+    )
