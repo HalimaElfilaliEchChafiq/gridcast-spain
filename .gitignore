@@ -1,0 +1,59 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Data, models and generated artifacts
+/data/
+/models/
+/artifacts/
+*.parquet
+*.duckdb
+*.pt
+*.ckpt
+*.safetensors
+*.onnx
+mlruns/
+lightning_logs/
+!tests/fixtures/**
+
+# Media that never belongs in the repository
+*.mp4
+*.webm
+*.gif
+*.wav
+*.mp3
+*.vtt
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv*/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.hypothesis/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+mutants/
+.ipynb_checkpoints/
+
+# Web
+node_modules/
+dist/
+storybook-static/
+playwright-report/
+test-results/
+*.tsbuildinfo
+*.log
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

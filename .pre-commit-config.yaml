@@ -1,0 +1,16 @@
+default_install_hook_types: [pre-commit, commit-msg]
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+  - repo: local
+    hooks:
+      - { id: ruff-format, name: format, entry: uv run --no-sync ruff format, language: system, types: [python] }
+      - { id: ruff, name: lint, entry: uv run --no-sync ruff check, language: system, types: [python] }
+      - { id: mypy, name: types, entry: uv run --no-sync mypy, language: system, types: [python], pass_filenames: false }
+      - { id: tracked, name: private and large files, entry: uv run --no-sync python scripts/check_tracked_files.py, language: system, pass_filenames: false }
+      - { id: emoji, name: no emoji, entry: uv run --no-sync python scripts/check_no_emoji.py, language: system, types: [text] }
+      - { id: copy, name: wording, entry: uv run --no-sync python scripts/check_copy.py, language: system, types: [text] }
+      - { id: emoji-msg, name: no emoji in message, entry: uv run --no-sync python scripts/check_no_emoji.py, language: system, stages: [commit-msg] }
+      - { id: copy-msg, name: message wording, entry: uv run --no-sync python scripts/check_copy.py, language: system, stages: [commit-msg] }
