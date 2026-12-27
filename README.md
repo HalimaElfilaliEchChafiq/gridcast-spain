@@ -4,7 +4,7 @@
 uncertainty.**
 
 [![CI](https://github.com/HalimaElfilaliEchChafiq/gridcast-spain/actions/workflows/ci.yml/badge.svg)](https://github.com/HalimaElfilaliEchChafiq/gridcast-spain/actions/workflows/ci.yml)
-![Coverage 95 %](https://img.shields.io/badge/coverage-95%25-156339)
+![Coverage 96 %](https://img.shields.io/badge/coverage-96%25-156339)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1555b0)](LICENSE)
 ![Docker Compose](https://img.shields.io/badge/docker-compose-1555b0)
 
@@ -15,7 +15,33 @@ Watch the three-minute video on the
 
 ## Results at a glance
 
-<!-- RESULTS -->
+One day-ahead forecast for every day from 26 December 2025 to 25 December 2026. The number is the mean
+absolute percentage error (MAPE) over all hours. MASE divides the error by what repeating last week
+cost in the year before, so 0.5 means half that error.
+
+| System | GridCast | Same hour last week | Grid operator | MASE | 80 % range holds |
+|---|---|---|---|---|---|
+| Peninsula | **1.49 %** | 4.51 % | 0.87 % | 0.31 | 79.4 % |
+| Spain | **1.42 %** | 4.35 % | 0.84 % | 0.30 | 79.6 % |
+| Balearic Islands | **1.88 %** | 6.49 % | 0.76 % | 0.28 | 80.6 % |
+| Canary Islands | **1.16 %** | 2.78 % | 0.78 % | 0.44 | 80.2 % |
+| Gran Canaria | **1.66 %** | 3.32 % | 1.07 % | 0.51 | 80.7 % |
+| Tenerife | **1.42 %** | 3.05 % | 1.01 % | 0.51 | 79.5 % |
+| Lanzarote-Fuerteventura | **1.60 %** | 3.13 % | 1.19 % | 0.56 | 80.0 % |
+| La Palma | **3.64 %** | 5.60 % | 2.65 % | 0.64 | 78.8 % |
+| La Gomera | **3.73 %** | 5.76 % | 2.50 % | 0.67 | 78.2 % |
+| El Hierro | **5.03 %** | 8.08 % | 3.28 % | 0.66 | 78.1 % |
+| Ceuta | **2.93 %** | 5.72 % | not published | 0.61 | 81.1 % |
+| Melilla | **3.07 %** | 6.62 % | not published | 0.58 | 79.6 % |
+
+- On the peninsula the error is 67 % lower than repeating last week. The best single model reaches 1.60 %, and
+  the version for computers without a graphics card 1.73 %. 19 models were compared.
+- The grid operator's curve stays more accurate. It is revised during the day it describes, while
+  GridCast is fixed at 10:00 the day before ([ADR 0004](docs/adr/0004-operator-comparison.md)).
+- A week ahead, the daily demand of the peninsula is forecast with an error of 1.76 %, against 4.49 % for
+  the same day of the week before.
+
+`uv run gridcast scores` prints this table for every model after a full backtest.
 
 ## What it does and why
 
@@ -80,7 +106,8 @@ cd gridcast-spain
 docker compose up --build
 ```
 
-<!-- START_TIMES -->
+The first start takes about 15 minutes, and later starts take a few seconds. It needs under 50 MB
+for the data and 1.3 GB for the image.
 
 The first start does three things: it builds the image, downloads the latest 100 days of public
 data, and trains two small models. When it is finished you see these lines:
@@ -121,11 +148,15 @@ it and prepares it.
 |---|---|---|
 | Command | `docker compose up --build` | `docker compose --profile full run --rm data` |
 | Content | latest 100 days, all systems | everything since 1 January 2018 |
-<!-- DATA_TIMES -->
+| Download time | about 7 minutes | about 2.5 hours |
+| Disk space | under 50 MB | about 300 MB |
+| Then | trains two small models by itself | the backtest takes about 2 hours on a processor |
+| You see at the end | `Ready. Open the dashboard to see tomorrow's forecast.` | `Data ready.` |
 
-**Full option.** Run the download, then the backtest, then start the application:
+**Full option.** Stop the application, run the download, then the backtest, and start again:
 
 ```sh
+docker compose down
 docker compose --profile full run --rm data
 docker compose --profile full run --rm backtest
 docker compose up
@@ -135,10 +166,14 @@ The download prints one line per system and per city, and ends with `Data ready.
 one line per model and week, and ends with `Ready.`. Both can be interrupted: run the same command
 again and they continue where they stopped.
 
+The free weather service limits the requests per hour. When the download reaches the limit, it prints
+`weather_waiting` and goes on by itself, usually within an hour. The time above includes such a pause.
+
 **If a download fails.** Every request is repeated several times, and raw answers are kept, so nothing
 is downloaded twice. Run the same command again. If one day keeps failing, the source has a gap: the
-day is flagged and the rest works. If every request fails, check that a browser on your computer can
-open <https://demanda.ree.es> and <https://open-meteo.com>; some company networks block them.
+day is flagged and the rest works. If a source cannot be reached at all, the command stops with its
+address: check that a browser on your computer can open <https://demanda.ree.es> and
+<https://open-meteo.com>, because some company networks block them.
 
 **Sources and licenses**
 
@@ -167,6 +202,7 @@ docker compose --profile gpu run --rm --build train
 docker compose --profile full run --rm backtest
 ```
 
+The training image takes 11.3 GB of disk space. The first `train` takes about 11 hours and the backtest after it about 5; later runs continue from there.
 When the pretrained forecasts reach tomorrow, the backtest uses the best ensemble without any setting.
 The daily refresh runs on the processor. To publish the best ensemble every day, run `train` and
 `backtest` after the download each morning.
@@ -193,11 +229,31 @@ uv run gridcast sample
 uv run gridcast serve
 ```
 
-Open <http://127.0.0.1:8410>. `uv run gridcast --help` lists every command.
+Open <http://127.0.0.1:8410>. `uv run gridcast --help` lists every command. To host the dashboard without
+a server, see [ARCHITECTURE.md](docs/ARCHITECTURE.md#hosting-without-a-server).
 
 ## Reproduce the results
 
-<!-- REPRODUCE -->
+With the full history and a graphics card, one command downloads the data, trains every model and prints
+the scores:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/reproduce.ps1
+```
+
+On a computer without a graphics card, add `-Cpu`. This gives the processor-only results, 1.73 % on the
+peninsula; the table at the top needs the card. macOS and Linux use `make reproduce` or
+`make reproduce-cpu`. Every finished part is saved, so the command can be stopped and started again.
+
+| Part | Processor only | With the graphics card |
+|---|---|---|
+| Download | 2.5 hours | 2.5 hours |
+| Neural and pretrained models, and the reference models | left out | 12 hours |
+| Backtest of the ensemble | 2 hours | 5 hours |
+| Week-ahead test | 3 hours | 3 hours |
+
+The training times add up the logged time of every fold. Some folds ran next to other work, so a quiet
+computer can be faster. Measured on an Intel Core i7-13620H with 32 GB of memory and an RTX 5060 Laptop card.
 
 ## Troubleshooting
 
@@ -244,7 +300,20 @@ docs/          architecture, decisions, models, performance and security
 
 ## Known limitations
 
-<!-- LIMITS -->
+- **The grid operator is closer.** Its public curve is updated during the day, so the comparison is a
+  reference and not a race.
+- **Days without a precedent are hard.** The worst day of the test year is 11 November 2026, a
+  nationwide general strike: 6.52 % on the peninsula. Public holidays average 2.59 %, workdays 1.44 %.
+- **La Palma** had an island-wide blackout on 2 November 2026. The day stays in the scores and adds to
+  the error of that island.
+- **Ceuta and Melilla** have gaps at the source: 2,766 of 2,787 and 2,525 of 2,787 days are
+  complete. In 205 hours since 2018 their meter repeats one value. These hours are left empty and not
+  scored, although the models have seen them.
+- **Weather before 2024 is measured.** No archive of old forecasts exists for those years, so they are
+  used for training only ([ADR 0002](docs/adr/0002-weather-as-forecast.md)).
+- **The daily refresh runs on the processor.** The best ensemble needs a graphics card.
+- **Scenarios have no range.** The what-if page shows what the models learned from past weather and
+  holidays, not a guarantee.
 
 ## Team
 
