@@ -37,6 +37,8 @@ dev = [
   "pytest-xdist", "respx", "ruff>=0.17",
 ]
 
+notebook = ["matplotlib", "nbclient", "nbconvert", "ipykernel", "statsmodels"]
+
 train = [
   "catboost>=1.2.10",
   "chronos-forecasting>=3.0",
@@ -82,6 +84,7 @@ max-positional-args = 7
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "D", "PLR2004"]
+"notebooks/**" = ["D", "PLR2004"]
 
 [tool.mypy]
 strict = true
