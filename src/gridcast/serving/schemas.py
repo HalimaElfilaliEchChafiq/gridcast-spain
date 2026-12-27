@@ -58,6 +58,8 @@ class ZoneOverview(BaseModel):
     key: str
     name: str
     peak: float
+    peak_low: float = Field(description="Lower end of the 80 % range in the peak hour")
+    peak_high: float = Field(description="Upper end of the 80 % range in the peak hour")
     peak_hour: int
     energy: float
     versus_normal: float | None = Field(

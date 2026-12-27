@@ -3,6 +3,7 @@ import {
   GridComponent,
   MarkAreaComponent,
   MarkLineComponent,
+  MarkPointComponent,
   TooltipComponent,
 } from 'echarts/components';
 import { init, use as register, type EChartsCoreOption, type ECharts } from 'echarts/core';
@@ -15,6 +16,7 @@ register([
   TooltipComponent,
   MarkLineComponent,
   MarkAreaComponent,
+  MarkPointComponent,
   CanvasRenderer,
 ]);
 

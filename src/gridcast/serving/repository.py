@@ -141,6 +141,8 @@ class Repository:
                     key=zone.key,
                     name=zone.name,
                     peak=float(median[peak]),
+                    peak_low=float(table["q0.1"][peak]),
+                    peak_high=float(table["q0.9"][peak]),
                     peak_hour=int(table["hour"][peak]),
                     energy=float(median.sum()),
                     versus_normal=(float(median.mean()) / normal - 1) * 100 if normal else None,

@@ -87,6 +87,18 @@ export function shortDay(day: string): string {
   }).format(utcNoon(day));
 }
 
+/** Day and month, for places where the year is clear. */
+export function dayMonth(day: string | null): string {
+  return day === null ? '' : shortDay(day).slice(0, -5);
+}
+
+/** Calendar day of an instant in a time zone, as 2026-02-28. */
+export function localDay(instant: string, timezone: string, shift = 0): string {
+  return new Date(new Date(instant).getTime() + shift).toLocaleDateString('sv-SE', {
+    timeZone: timezone,
+  });
+}
+
 /** A day as it stands under a chart, such as "Sun 20 Dec". */
 export function weekday(day: string): string {
   return new Intl.DateTimeFormat('en-GB', {

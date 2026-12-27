@@ -16,6 +16,7 @@ interface Row {
   point: HourPoint | null;
 }
 
+const COMPACT_SKIP = 6;
 const BANDS = [
   { low: 'q025', high: 'q975', colour: 'band-95' },
   { low: 'q10', high: 'q90', colour: 'band-80' },
@@ -73,7 +74,8 @@ export function forecastOption(
   layers: Layers,
   compact = false,
 ): EChartsCoreOption {
-  const rows = buildRows(day, previous);
+  // On a phone the early hours of the day before make room for the forecast.
+  const rows = buildRows(day, previous).slice(compact && previous ? COMPACT_SKIP : 0);
   const offset = rows.length - day.hours.length;
   const value = (key: keyof HourPoint) =>
     rows.map(({ point }) => {
@@ -83,6 +85,7 @@ export function forecastOption(
   const labels = rows.map((_, index) => String(index));
   const issuedLabel = clock(day.issued_at, day.timezone);
   const issuedIndex = rows.findIndex((r, i) => i < offset && r.label === issuedLabel);
+  const peakIndex = offset + day.hours.findIndex((point) => point.hour === day.peak_hour);
   const ink = token('ink-2');
   const line = token('line');
   const text = { color: ink, fontFamily: token('font-data'), fontSize: 12 };
@@ -226,7 +229,7 @@ export function forecastOption(
               fontFamily: token('font-ui'),
               fontSize: 13,
             },
-            data: [[{ name: 'Not known yet', xAxis: issuedIndex }, { xAxis: offset }]],
+            data: [[{ name: 'Not known when issued', xAxis: issuedIndex }, { xAxis: offset }]],
           },
         }),
       },
@@ -240,6 +243,23 @@ export function forecastOption(
         ...base,
         data: value('q50'),
         lineStyle: { color: token('forecast'), width: 2.5 },
+        markPoint: {
+          silent: true,
+          animation: false,
+          symbol: 'circle',
+          symbolSize: 8,
+          itemStyle: { color: token('forecast'), borderColor: token('bg'), borderWidth: 2 },
+          label: {
+            position: 'top',
+            distance: compact ? 26 : 40,
+            formatter: `Peak ${megawatts(day.peak)}`,
+            color: token('forecast'),
+            fontFamily: token('font-ui'),
+            fontWeight: 600,
+            fontSize: 13,
+          },
+          data: [{ coord: [peakIndex, day.peak] }],
+        },
         z: 6,
       },
       {

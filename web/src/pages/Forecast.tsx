@@ -148,7 +148,7 @@ export function ForecastPage() {
                 unit="MW"
                 detail={
                   peak &&
-                  `80% range ${megawatts(peak.q10)} to ${megawatts(peak.q90)}, from ${hour(data.peak_hour)}`
+                  `80% range ${megawatts(peak.q10)} to ${megawatts(peak.q90)}, in the hour from ${hour(data.peak_hour)}`
                 }
               />
               <Figure label="Energy" value={total.value} unit={total.unit} detail="over the day" />
@@ -167,7 +167,7 @@ export function ForecastPage() {
                 detail="its curve is revised during the day"
               />
               <Figure
-                label="Same day last week"
+                label="Same hour last week"
                 value={data.naive_mape === null ? 'Pending' : percent(data.naive_mape, 2)}
                 detail="error of the simple guess"
               />

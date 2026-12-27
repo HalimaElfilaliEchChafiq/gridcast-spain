@@ -164,6 +164,9 @@ main {
   display: flex;
   gap: var(--space-4);
 }
+.flag svg {
+  flex: none;
+}
 .flag {
   display: flex;
   align-items: center;
@@ -240,6 +243,10 @@ main {
   color: var(--ink-3);
   font-size: var(--text-s);
   font-weight: 400;
+}
+.board-name .is-high {
+  color: var(--danger);
+  font-weight: 600;
 }
 .board-peak {
   font: 500 var(--text-m) var(--font-data);
@@ -655,6 +662,9 @@ button.legend-item:disabled {
   font: 500 var(--text-m) var(--font-data);
 }
 .heat-block {
+  min-inline-size: 0;
+}
+.heat-scroll {
   overflow-x: auto;
 }
 .heat {
@@ -670,6 +680,10 @@ button.legend-item:disabled {
   font-weight: 400;
 }
 .heat th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--bg);
   inline-size: 40px;
   text-align: start;
 }
@@ -753,10 +767,14 @@ button.legend-item:disabled {
   position: absolute;
   inset-inline: 0;
   inset-block-end: calc(var(--at) * 100%);
+  block-size: 0;
   border-block-start: 1px solid var(--line);
+}
+.gridline b {
+  position: absolute;
+  inset: 2px 0 auto auto;
   color: var(--ink-3);
-  font: 400 var(--text-xs) / 1.2 var(--font-data);
-  text-align: end;
+  font: 400 var(--text-xs) / 1 var(--font-data);
 }
 .scroll-cue {
   display: none;
@@ -878,8 +896,15 @@ button.legend-item:disabled {
   inset-block: -3px;
   border-inline-start: 1px solid var(--ink);
 }
-.meter-track.is-over i {
-  clip-path: polygon(0 0, 100% 50%, 0 100%);
+/* Off the scale: a full bar with a break near its end. */
+.meter-track.is-over::after {
+  position: absolute;
+  inset-block: -3px;
+  inset-inline-end: 6px;
+  inline-size: 5px;
+  background: var(--surface);
+  content: '';
+  transform: skewX(-20deg);
 }
 .table-note {
   max-inline-size: 90ch;
@@ -1175,7 +1200,7 @@ button.legend-item:disabled {
   .section-head {
     display: block;
   }
-  .heat-block .section-head p {
+  .section-head p[aria-live] {
     white-space: nowrap;
   }
   .flagged li {
@@ -1228,6 +1253,18 @@ button.legend-item:disabled {
   }
   .button-quiet {
     display: none;
+  }
+  .map figcaption {
+    justify-content: flex-start;
+  }
+  .legend-steps {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    inline-size: 100%;
+  }
+  .legend-steps li {
+    min-inline-size: 0;
+    line-height: 1.2;
   }
   .scroll-cue {
     display: inline;

@@ -62,7 +62,7 @@ const canaryProjection = geoMercator().fitExtent(
 
 const LABELS: Record<string, { dx: number; dy: number; anchor: 'start' | 'middle' | 'end' }> = {
   peninsula: { dx: 0, dy: 0, anchor: 'middle' },
-  balearic: { dx: 8, dy: 68, anchor: 'middle' },
+  balearic: { dx: 20, dy: -84, anchor: 'middle' },
   ceuta: { dx: -12, dy: 5, anchor: 'end' },
   melilla: { dx: 12, dy: 5, anchor: 'start' },
 };

@@ -3,7 +3,7 @@ import { Fragment } from 'react';
 import { Figure } from '../components/Figure';
 import { Loaded, Skeleton } from '../components/States';
 import type { Quality } from '../lib/api';
-import { percent, dayOfYear, shortDay } from '../lib/format';
+import { dayOfYear, localDay, percent, shortDay } from '../lib/format';
 import { useQuality, useZones } from '../lib/queries';
 import { useView } from '../lib/view';
 
@@ -14,6 +14,9 @@ const STATUS = {
   abnormal: 'flagged, not used for training',
   incomplete: 'hours missing at the source, left empty',
 } as const;
+const MADRID = 'Europe/Madrid';
+/** The end of a period is the first instant after it. */
+const lastDay = (period: Quality['flagged'][number]) => localDay(period.end, MADRID, -1);
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function DayCalendar({ data }: { data: Quality }) {
@@ -46,7 +49,7 @@ function DayCalendar({ data }: { data: Quality }) {
                   <span
                     key={period.start}
                     className="calendar-tag"
-                    style={{ gridColumnStart: dayOfYear(period.end.slice(0, 10)) + 2 }}
+                    style={{ gridColumnStart: dayOfYear(lastDay(period)) + 2 }}
                   >
                     {period.reason.split(/:| of the | at /)[0]}
                   </span>
@@ -54,7 +57,7 @@ function DayCalendar({ data }: { data: Quality }) {
               {days.map((d) => (
                 <i
                   key={d.day}
-                  className={`is-${d.status}`}
+                  className={`is-${d.status === 'abnormal' && d.expected === 23 ? 'short' : d.status}`}
                   style={{ gridColumnStart: dayOfYear(d.day) }}
                   title={`${shortDay(d.day)}: ${d.hours} of ${d.expected} hours, ${STATUS[d.status as keyof typeof STATUS]}`}
                 />
@@ -113,12 +116,14 @@ export function DataChecksPage() {
               </dl>
               <DayCalendar data={data} />
               <ul className="legend">
-                {(Object.keys(STATUS) as (keyof typeof STATUS)[]).map((status) => (
-                  <li key={status} className="legend-item">
-                    <i className={`swatch-day is-${status}`} />
-                    {STATUS[status]}
-                  </li>
-                ))}
+                {(Object.keys(STATUS) as (keyof typeof STATUS)[])
+                  .filter((status) => status !== 'incomplete' || missing.length > 0)
+                  .map((status) => (
+                    <li key={status} className="legend-item">
+                      <i className={`swatch-day is-${status}`} />
+                      {STATUS[status]}
+                    </li>
+                  ))}
               </ul>
               <section>
                 <h2>Flagged periods</h2>
@@ -126,7 +131,7 @@ export function DataChecksPage() {
                   {data.flagged.map((period) => (
                     <li key={period.start}>
                       <span>
-                        {shortDay(period.start.slice(0, 10))} to {shortDay(period.end.slice(0, 10))}
+                        {shortDay(localDay(period.start, MADRID))} to {shortDay(lastDay(period))}
                       </span>
                       <span>{period.reason}</span>
                       <span>{period.source}</span>

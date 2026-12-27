@@ -568,6 +568,16 @@ export interface components {
             name: string;
             /** Peak */
             peak: number;
+            /**
+             * Peak Low
+             * @description Lower end of the 80 % range in the peak hour
+             */
+            peak_low: number;
+            /**
+             * Peak High
+             * @description Upper end of the 80 % range in the peak hour
+             */
+            peak_high: number;
             /** Peak Hour */
             peak_hour: number;
             /** Energy */

@@ -1,7 +1,9 @@
+import { useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router';
 
-import { megawatts, percent, shortDay } from '../lib/format';
+import { megawatts, percent, dayMonth, shortDay } from '../lib/format';
 import { useOverview } from '../lib/queries';
+import { reveal } from '../lib/reveal';
 import { useView } from '../lib/view';
 import { Skeleton } from './States';
 import { Sparkline } from './Sparkline';
@@ -14,17 +16,23 @@ const ISLANDS = new Set([
   'la_gomera',
   'el_hierro',
 ]);
+const HIGH_ERROR = 10;
 const ZONE_PAGES = ['/forecast', '/backtest', '/leaderboard', '/what-if', '/data'];
 
 /** Navigation and data in one: every system with the shape and peak of the chosen day. */
 export function SystemsBoard() {
+  const board = useRef<HTMLElement>(null);
   const { zone, day, params } = useView();
   const overview = useOverview(day);
   const { pathname } = useLocation();
+  const ready = overview.data !== undefined;
+  useEffect(() => {
+    reveal(board.current, '.is-active');
+  }, [zone, ready]);
   const target = ZONE_PAGES.find((page) => pathname.startsWith(page)) ?? '/forecast';
 
   return (
-    <nav className="board" aria-label="Electricity systems">
+    <nav ref={board} className="board" aria-label="Electricity systems">
       <div className="board-head">
         <span>System</span>
         <span>Peak, MW{overview.data && `, ${shortDay(overview.data.day)}`}</span>
@@ -50,10 +58,10 @@ export function SystemsBoard() {
                 >
                   <span className="board-name">
                     {item.name}
-                    <small>
+                    <small className={(item.latest_mape ?? 0) > HIGH_ERROR ? 'is-high' : undefined}>
                       {item.latest_mape === null
                         ? 'no actuals yet'
-                        : `${percent(item.latest_mape)} latest error`}
+                        : `${percent(item.latest_mape)} error, ${dayMonth(item.latest_day)}`}
                     </small>
                   </span>
                   <Sparkline values={item.shape} />

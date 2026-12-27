@@ -1234,6 +1234,16 @@
             "type": "number",
             "title": "Peak"
           },
+          "peak_low": {
+            "type": "number",
+            "title": "Peak Low",
+            "description": "Lower end of the 80 % range in the peak hour"
+          },
+          "peak_high": {
+            "type": "number",
+            "title": "Peak High",
+            "description": "Upper end of the 80 % range in the peak hour"
+          },
           "peak_hour": {
             "type": "integer",
             "title": "Peak Hour"
@@ -1291,6 +1301,8 @@
           "key",
           "name",
           "peak",
+          "peak_low",
+          "peak_high",
           "peak_hour",
           "energy",
           "versus_normal",

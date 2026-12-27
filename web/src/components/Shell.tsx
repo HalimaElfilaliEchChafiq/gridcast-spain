@@ -1,5 +1,7 @@
+import { useEffect, useRef } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 
+import { reveal } from '../lib/reveal';
 import { useView } from '../lib/view';
 import { CommandPalette } from './CommandPalette';
 import { DayStepper } from './DayStepper';
@@ -11,6 +13,10 @@ const DAILY_PAGES = ['/', '/forecast', '/what-if'];
 export function Shell() {
   const { params } = useView();
   const { pathname } = useLocation();
+  const tabs = useRef<HTMLElement>(null);
+  useEffect(() => {
+    reveal(tabs.current, '.active');
+  }, [pathname]);
   return (
     <div className="shell">
       <a className="skip-link" href="#main">
@@ -21,7 +27,7 @@ export function Shell() {
           <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width="24" height="24" />
           GridCast Spain
         </NavLink>
-        <nav className="tabs" aria-label="Pages">
+        <nav ref={tabs} className="tabs" aria-label="Pages">
           {PAGES.map((page) => (
             <NavLink
               key={page.path}

@@ -8,6 +8,8 @@ import { energy, hour, longDay, megawatts, percent, shortDay, versusNormal } fro
 import { useOverview, useZones } from '../lib/queries';
 import { useView } from '../lib/view';
 
+const MAIN_SYSTEMS = new Set(['peninsula', 'balearic', 'canary', 'ceuta', 'melilla']);
+
 export function OverviewPage() {
   const { day, params } = useView();
   const query = useOverview(day);
@@ -19,9 +21,8 @@ export function OverviewPage() {
         const score = scores.data?.find((zone) => zone.key === 'national');
         const total = national && energy(national.energy);
         const ranked = data.zones
-          .filter((zone) => zone.key !== 'national' && zone.versus_normal !== null)
-          .sort((a, b) => Math.abs(b.versus_normal ?? 0) - Math.abs(a.versus_normal ?? 0))
-          .slice(0, 5);
+          .filter((zone) => MAIN_SYSTEMS.has(zone.key) && zone.versus_normal !== null)
+          .sort((a, b) => Math.abs(b.versus_normal ?? 0) - Math.abs(a.versus_normal ?? 0));
         const link = (zone: string) => {
           const next = new URLSearchParams(params);
           next.set('zone', zone);
@@ -36,7 +37,7 @@ export function OverviewPage() {
               {data.holiday && (
                 <p className="flag">
                   <CalendarDays size={16} aria-hidden="true" />
-                  Public holiday: {data.holiday}
+                  Public holiday: {data.holiday}. The seasonal normal does not allow for it.
                 </p>
               )}
             </header>
@@ -50,7 +51,7 @@ export function OverviewPage() {
                       label="Peak demand"
                       value={megawatts(national.peak)}
                       unit="MW"
-                      detail={`in the hour from ${hour(national.peak_hour)}`}
+                      detail={`80% range ${megawatts(national.peak_low)} to ${megawatts(national.peak_high)}, in the hour from ${hour(national.peak_hour)}`}
                     />
                     <Figure
                       label="Energy over the day"
@@ -79,7 +80,7 @@ export function OverviewPage() {
               )}
               {ranked.length > 0 && (
                 <section>
-                  <h2>Furthest from normal</h2>
+                  <h2>Main systems, furthest from normal first</h2>
                   <ul className="rank">
                     {ranked.map((zone) => (
                       <li key={zone.key}>

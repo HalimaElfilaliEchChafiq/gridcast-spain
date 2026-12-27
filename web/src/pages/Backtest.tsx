@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 
 import { heatStep, HEAT_STEPS } from '../charts/scales';
 import { Figure } from '../components/Figure';
@@ -7,6 +7,7 @@ import { Loaded, Skeleton } from '../components/States';
 import { isStatic, type Backtest } from '../lib/api';
 import { addDays, hour, percent, shortDay, signed } from '../lib/format';
 import { useBacktest, useLeaderboard, useZones } from '../lib/queries';
+import { reveal } from '../lib/reveal';
 import { useView } from '../lib/view';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -25,18 +26,20 @@ const PERIODS = [
 
 function HeatMap({ data }: { data: Backtest }) {
   // Steps follow the printed digits, so equal numbers always share a colour.
-  const printed = (mape: number) => Math.round(mape * 10) / 10;
+  const printed = (mape: number) => Number(mape.toFixed(1));
   const values = data.heatmap.map((cell) => printed(cell.mape));
   const low = Math.min(...values);
   const high = Math.max(...values);
   const worst = data.heatmap.reduce((a, b) => (b.mape > a.mape ? b : a));
   const [focus, setFocus] = useState(worst);
+  const block = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    reveal(block.current, '.is-focus');
+  }, []);
   const cell =
     data.heatmap.find((c) => c.weekday === focus.weekday && c.hour === focus.hour) ?? worst;
   return (
-    // On a phone the grid scrolls sideways, and only a focusable area scrolls with the keyboard.
-    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-    <section className="heat-block" aria-label="Error by weekday and hour" tabIndex={0}>
+    <section className="heat-block">
       <div className="section-head">
         <h2>Error by weekday and hour</h2>
         <p aria-live="polite">
@@ -44,50 +47,60 @@ function HeatMap({ data }: { data: Backtest }) {
           {cell.weekday === worst.weekday && cell.hour === worst.hour && ', the hardest hour'}
         </p>
       </div>
-      <table className="heat">
-        <thead>
-          <tr>
-            <th scope="col">
-              <span className="visually-hidden">Weekday</span>
-            </th>
-            {Array.from({ length: 24 }, (_, h) => (
-              <th key={h} scope="col">
-                {String(h).padStart(2, '0')}
+      <div
+        ref={block}
+        className="heat-scroll"
+        role="region"
+        aria-label="Error by weekday and hour"
+        // On a phone the grid scrolls sideways; only a focusable area scrolls with the keyboard.
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+        tabIndex={0}
+      >
+        <table className="heat">
+          <thead>
+            <tr>
+              <th scope="col">
+                <span className="visually-hidden">Weekday</span>
               </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {WEEKDAYS.map((name, weekday) => (
-            <tr key={name}>
-              <th scope="row">{name}</th>
-              {Array.from({ length: 24 }, (_, h) => {
-                const item = data.heatmap.find((c) => c.weekday === weekday && c.hour === h);
-                if (!item) return <td key={h} />;
-                const step = heatStep(printed(item.mape), low, high);
-                return (
-                  <td
-                    key={h}
-                    className={`heat-cell heat-${step}${item === cell ? ' is-focus' : ''}`}
-                    onMouseEnter={() => {
-                      setFocus(item);
-                    }}
-                  >
-                    {item.mape.toFixed(1)}
-                  </td>
-                );
-              })}
+              {Array.from({ length: 24 }, (_, h) => (
+                <th key={h} scope="col">
+                  {String(h).padStart(2, '0')}
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {WEEKDAYS.map((name, weekday) => (
+              <tr key={name}>
+                <th scope="row">{name}</th>
+                {Array.from({ length: 24 }, (_, h) => {
+                  const item = data.heatmap.find((c) => c.weekday === weekday && c.hour === h);
+                  if (!item) return <td key={h} />;
+                  const step = heatStep(printed(item.mape), low, high);
+                  return (
+                    <td
+                      key={h}
+                      className={`heat-cell heat-${step}${item === cell ? ' is-focus' : ''}`}
+                      onMouseEnter={() => {
+                        setFocus(item);
+                      }}
+                    >
+                      {item.mape.toFixed(1)}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <p className="legend-scale">
         {percent(low)}
         {Array.from({ length: HEAT_STEPS }, (_, i) => (
           <i key={i} className={`heat-${i + 1}`} />
         ))}
         {percent(high)} mean absolute error
-        <span className="scroll-cue">Scroll sideways for later hours</span>
+        <span className="scroll-cue">Scroll sideways for other hours</span>
       </p>
     </section>
   );
@@ -102,7 +115,7 @@ function Gridlines({ high, step }: { high: number; step: number }) {
       style={{ '--at': value / high } as CSSProperties}
       aria-hidden="true"
     >
-      {value}%
+      <b>{value}%</b>
     </span>
   ));
 }
@@ -215,6 +228,10 @@ export function BacktestPage() {
   const query = useBacktest(zone, model, start);
   const zones = useZones();
   const scores = useLeaderboard();
+  const score = (key: string) => scores.data?.find((s) => s.zone === zone && s.model === key);
+  const naive = score('seasonal_naive_week');
+  const operator = score('operator');
+  const chosen = score(model);
   const models = (scores.data ?? []).filter(
     // The operator's curve is a reference: it has no stored forecasts to replay.
     (s) => s.zone === zone && s.model !== 'operator',
@@ -259,6 +276,27 @@ export function BacktestPage() {
                 value={percent(data.mape, 2)}
                 detail={`${shortDay(data.start)} to ${shortDay(data.end)}`}
               />
+              {period === '365' && naive && (
+                <Figure
+                  label="Same hour last week"
+                  value={percent(naive.mape, 2)}
+                  detail="error of the simple guess"
+                />
+              )}
+              {period === '365' && operator && (
+                <Figure
+                  label="Grid operator"
+                  value={percent(operator.mape, 2)}
+                  detail="error of a curve revised during the day"
+                />
+              )}
+              {period === '365' && chosen?.coverage_80 != null && (
+                <Figure
+                  label="80% range holds"
+                  value={percent(chosen.coverage_80)}
+                  detail="of all hours"
+                />
+              )}
               <Figure label="Days replayed" value={data.days.length} detail="one forecast each" />
             </dl>
             <HeatMap data={data} />

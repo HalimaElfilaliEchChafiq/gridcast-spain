@@ -103,8 +103,8 @@ export function LeaderboardPage() {
       <header className="page-head">
         <h1>Leaderboard, {name}</h1>
         <p>
-          Every model, same days, same rules. MASE divides the error by what copying last week cost
-          in the years before: 1.00 is as good as that, lower is better. The grid operator keeps
+          Every model, same days, same rules. MASE compares each error with repeating last week,
+          measured in the years before the test: below 1.00 is better. The grid operator keeps
           revising its curve during the day, so it knows more than the models do.
         </p>
       </header>
@@ -152,8 +152,9 @@ export function LeaderboardPage() {
               </table>
             </div>
             <p className="table-note">
-              CRPS and the 80% range exist only for forecasts published with calibrated ranges. A
-              difference is significant at 5% in a Diebold-Mariano test.
+              The tick on each bar marks 1.00. CRPS and the 80% range exist only for forecasts
+              published with calibrated ranges. A difference is significant at 5% in a
+              Diebold-Mariano test.
             </p>
           </>
         )}
