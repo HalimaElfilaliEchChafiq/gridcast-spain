@@ -234,6 +234,11 @@ export interface components {
             mape: number;
             /** Holiday */
             holiday: string | null;
+            /**
+             * Event
+             * @description Known event that explains an unusual day
+             */
+            event: string | null;
         };
         /**
          * DayForecast
@@ -289,6 +294,26 @@ export interface components {
             mape: number;
             /** Hours */
             hours: number;
+        };
+        /**
+         * FlaggedPeriod
+         * @description A period that models do not learn from.
+         */
+        FlaggedPeriod: {
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /** Reason */
+            reason: string;
+            /** Source */
+            source: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -400,6 +425,11 @@ export interface components {
              * Format: date
              */
             last_day: string;
+            /**
+             * Holiday
+             * @description Public holiday for most of the country
+             */
+            holiday: string | null;
             /** Zones */
             zones: components["schemas"]["ZoneOverview"][];
         };
@@ -416,6 +446,8 @@ export interface components {
             total_days: number;
             /** Days */
             days: components["schemas"]["QualityDay"][];
+            /** Flagged */
+            flagged: components["schemas"]["FlaggedPeriod"][];
         };
         /**
          * QualityDay

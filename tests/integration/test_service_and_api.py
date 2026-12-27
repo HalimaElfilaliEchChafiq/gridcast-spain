@@ -224,3 +224,9 @@ def test_refresh_downloads_every_day_since_the_newest_one(monkeypatch, pause: in
     assert (newest - start).days == service.REFRESH_DAYS
     assert today >= newest
     assert seen["last"] == today + timedelta(days=1)
+
+
+def test_quality_names_every_flagged_period(client: TestClient) -> None:
+    flagged = client.get("/api/quality/national").json()["flagged"]
+    assert [period["start"][:10] for period in flagged] == ["2020-03-14", "2025-04-28"]
+    assert all(period["reason"] and period["source"] for period in flagged)

@@ -2,6 +2,9 @@
 
 The raw values stay untouched. Models never train on these hours, and lag features that would
 read one of them look further back instead.
+
+A second table lists events that explain an unusual day. They are shown next to the results and
+change nothing in the models: nobody knew their effect when the forecast was issued.
 """
 
 from dataclasses import dataclass
@@ -43,6 +46,39 @@ ABNORMAL_PERIODS: tuple[AbnormalPeriod, ...] = (
         "Red Eléctrica incident reports, 2025",
     ),
 )
+
+_LA_PALMA = ("la_palma", "canary")
+KNOWN_EVENTS: tuple[AbnormalPeriod, ...] = (
+    AbnormalPeriod(
+        datetime(2025, 6, 10, 0, tzinfo=UTC),
+        datetime(2025, 6, 10, 23, tzinfo=UTC),
+        _LA_PALMA,
+        "Total blackout of La Palma",
+        "Press reports, 10 June 2025",
+    ),
+    AbnormalPeriod(
+        datetime(2026, 11, 2, 4, tzinfo=UTC),
+        datetime(2026, 11, 2, 11, tzinfo=UTC),
+        _LA_PALMA,
+        "Total blackout of La Palma for about four hours",
+        "Press reports quoting Red Eléctrica, 2 November 2026",
+    ),
+    AbnormalPeriod(
+        datetime(2026, 11, 10, 23, tzinfo=UTC),
+        datetime(2026, 11, 11, 23, tzinfo=UTC),
+        None,
+        "Nationwide general strike",
+        "Press reports quoting Red Eléctrica, 11 November 2026",
+    ),
+)
+
+
+def reason_for(zone: str, first: datetime, last: datetime) -> str | None:
+    """Return why the hours from ``first`` to ``last`` were unusual, if it is known."""
+    for period in (*ABNORMAL_PERIODS, *KNOWN_EVENTS):
+        if period.covers(zone) and first < period.end and last >= period.start:
+            return period.reason
+    return None
 
 
 def mask_expression(zone: str, column: str = "ts") -> pl.Expr:

@@ -1,7 +1,7 @@
 """Read access to the published forecasts; everything is loaded once and kept in memory."""
 
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from functools import lru_cache
 from pathlib import Path
 
@@ -9,7 +9,7 @@ import numpy as np
 import polars as pl
 
 from gridcast.backtest.metrics import QUANTILE_COLUMNS, mape
-from gridcast.data.abnormal import ABNORMAL_PERIODS
+from gridcast.data.abnormal import ABNORMAL_PERIODS, reason_for
 from gridcast.data.calendar import holiday_name, holiday_share
 from gridcast.features.build import issue_time
 from gridcast.serving import schemas as s
@@ -114,7 +114,7 @@ class Repository:
             issued_at=issue_time(day, 1),
             timezone=zone.timezone,
             holiday=holiday_name(zone, day),
-            abnormal=_abnormal_reason(zone_key, table["ts"].to_list()),
+            abnormal=reason_for(zone_key, table["ts"][0], table["ts"][-1]),
             peak=float(median[peak]),
             peak_hour=int(table["hour"][peak]),
             energy=float(median.sum()),
@@ -151,7 +151,8 @@ class Repository:
             )
         if not zones:
             raise NotPublishedError(f"No forecast on {day}")
-        return s.Overview(day=day, first_day=first, last_day=last, zones=zones)
+        holiday = holiday_name(ZONES["national"], day)
+        return s.Overview(day=day, first_day=first, last_day=last, holiday=holiday, zones=zones)
 
     def _latest_error(self, zone: str, before: date) -> tuple[date, float] | None:
         """Return the newest day before ``before`` whose demand is complete, and its error.
@@ -200,7 +201,11 @@ class Repository:
         if table.is_empty():
             raise NotPublishedError(f"No '{model}' forecasts for '{zone_key}' in this period")
         zone = ZONES[zone_key]
-        days = table.group_by("day").agg(pl.col("size").mean()).sort("day")
+        days = (
+            table.group_by("day")
+            .agg(pl.col("size").mean(), first=pl.col("ts").min(), last=pl.col("ts").max())
+            .sort("day")
+        )
         free = {d for d in days["day"] if holiday_share(zone, d) >= MAJOR_HOLIDAY}
         heat = table.group_by("weekday", "hour").agg(pl.col("size").mean()).sort("weekday", "hour")
         grouped = table.with_columns(
@@ -231,8 +236,13 @@ class Repository:
             bias=float(error.mean()),
             heatmap=[s.HeatCell(weekday=w, hour=h, mape=v) for w, h, v in heat.iter_rows()],
             days=[
-                s.DayError(day=d, mape=v, holiday=holiday_name(zone, d) if d in free else None)
-                for d, v in days.iter_rows()
+                s.DayError(
+                    day=d,
+                    mape=v,
+                    holiday=holiday_name(zone, d) if d in free else None,
+                    event=reason_for(zone_key, first, last),
+                )
+                for d, v, first, last in days.iter_rows()
             ],
             groups=groups,
             residuals=[
@@ -248,7 +258,14 @@ class Repository:
             raise NotPublishedError(f"No quality report for zone '{zone}'")
         days = [s.QualityDay(**row) for row in table.iter_rows(named=True)]
         complete = sum(d.hours == d.expected for d in days)
-        return s.Quality(zone=zone, complete_days=complete, total_days=len(days), days=days)
+        flagged = [
+            s.FlaggedPeriod(start=p.start, end=p.end, reason=p.reason, source=p.source)
+            for p in ABNORMAL_PERIODS
+            if p.covers(zone)
+        ]
+        return s.Quality(
+            zone=zone, complete_days=complete, total_days=len(days), days=days, flagged=flagged
+        )
 
 
 def _error(table: pl.DataFrame, column: str) -> float | None:
@@ -256,13 +273,6 @@ def _error(table: pl.DataFrame, column: str) -> float | None:
     if known.height < table.height or known.is_empty():
         return None
     return mape(known["actual"].to_numpy(), known[column].to_numpy())
-
-
-def _abnormal_reason(zone: str, hours: list[datetime]) -> str | None:
-    for period in ABNORMAL_PERIODS:
-        if period.covers(zone) and hours[0] < period.end and hours[-1] >= period.start:
-            return period.reason
-    return None
 
 
 def published_at(root: Path) -> int:

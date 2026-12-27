@@ -7,7 +7,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from gridcast.data.abnormal import mask_expression
+from gridcast.data.abnormal import mask_expression, reason_for
 from gridcast.data.calendar import (
     bridge_share,
     calendar_frame,
@@ -78,3 +78,11 @@ def test_every_zone_has_weather_points() -> None:
     for zone in ZONES.values():
         assert zone.cities
         assert all(city in CITIES for city in zone.cities)
+
+
+def test_a_known_event_is_explained_but_never_masked() -> None:
+    noon = datetime(2026, 11, 11, 12, tzinfo=UTC)
+    assert reason_for("peninsula", noon, noon) == "Nationwide general strike"
+    assert reason_for("peninsula", noon + timedelta(days=1), noon + timedelta(days=1)) is None
+    hours = pl.DataFrame({"ts": [noon]}, schema={"ts": pl.Datetime("us", "UTC")})
+    assert hours.select(mask_expression("peninsula").alias("masked"))["masked"].to_list() == [False]

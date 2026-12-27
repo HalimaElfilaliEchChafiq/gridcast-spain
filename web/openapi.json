@@ -464,13 +464,26 @@
               }
             ],
             "title": "Holiday"
+          },
+          "event": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event",
+            "description": "Known event that explains an unusual day"
           }
         },
         "type": "object",
         "required": [
           "day",
           "mape",
-          "holiday"
+          "holiday",
+          "event"
         ],
         "title": "DayError",
         "description": "Mean error of one day."
@@ -618,6 +631,37 @@
         ],
         "title": "ErrorGroup",
         "description": "Mean error of one group of hours."
+      },
+      "FlaggedPeriod": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "reason",
+          "source"
+        ],
+        "title": "FlaggedPeriod",
+        "description": "A period that models do not learn from."
       },
       "HTTPValidationError": {
         "properties": {
@@ -873,6 +917,18 @@
             "format": "date",
             "title": "Last Day"
           },
+          "holiday": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holiday",
+            "description": "Public holiday for most of the country"
+          },
           "zones": {
             "items": {
               "$ref": "#/components/schemas/ZoneOverview"
@@ -886,6 +942,7 @@
           "day",
           "first_day",
           "last_day",
+          "holiday",
           "zones"
         ],
         "title": "Overview",
@@ -911,6 +968,13 @@
             },
             "type": "array",
             "title": "Days"
+          },
+          "flagged": {
+            "items": {
+              "$ref": "#/components/schemas/FlaggedPeriod"
+            },
+            "type": "array",
+            "title": "Flagged"
           }
         },
         "type": "object",
@@ -918,7 +982,8 @@
           "zone",
           "complete_days",
           "total_days",
-          "days"
+          "days",
+          "flagged"
         ],
         "title": "Quality",
         "description": "Completeness of one zone's history."

@@ -33,7 +33,7 @@ MIN_COVERAGE = 0.98
 OPERATOR = "operator"
 MODEL_CARDS: Mapping[str, tuple[str, str]] = {
     FINAL_MODEL: ("GridCast ensemble", "weighted combination"),
-    "ensemble_cpu": ("GridCast without graphics card", "weighted combination"),
+    "ensemble_cpu": ("GridCast, processor only", "weighted combination"),
     OPERATOR: ("Grid operator", "revised during the day itself"),
     NAIVE_MODEL: ("Same hour last week", "simple guess"),
     "seasonal_naive_day": ("Newest complete day", "simple guess"),

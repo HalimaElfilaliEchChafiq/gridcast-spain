@@ -74,6 +74,7 @@ class Overview(BaseModel):
     day: date
     first_day: date
     last_day: date
+    holiday: str | None = Field(description="Public holiday for most of the country")
     zones: list[ZoneOverview]
 
 
@@ -112,6 +113,7 @@ class DayError(BaseModel):
     day: date
     mape: float
     holiday: str | None
+    event: str | None = Field(description="Known event that explains an unusual day")
 
 
 class ErrorGroup(BaseModel):
@@ -176,6 +178,15 @@ class QualityDay(BaseModel):
     status: str
 
 
+class FlaggedPeriod(BaseModel):
+    """A period that models do not learn from."""
+
+    start: datetime
+    end: datetime
+    reason: str
+    source: str
+
+
 class Quality(BaseModel):
     """Completeness of one zone's history."""
 
@@ -183,3 +194,4 @@ class Quality(BaseModel):
     complete_days: int
     total_days: int
     days: list[QualityDay]
+    flagged: list[FlaggedPeriod]
