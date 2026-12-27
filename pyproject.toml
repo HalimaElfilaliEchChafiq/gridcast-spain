@@ -52,6 +52,8 @@ train = [
 ]
 
 [tool.uv]
+# New package versions wait a week, so that a compromised release can be withdrawn first.
+exclude-newer = "7 days"
 default-groups = ["dev"]
 
 [[tool.uv.index]]
