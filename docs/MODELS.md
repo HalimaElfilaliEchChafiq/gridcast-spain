@@ -27,9 +27,9 @@ Moirai 2.0 was considered and left out: its weights have a non-commercial licens
 |---|---|---|---|
 | Ridge | linear model per system and time of day, with spline temperature curves | lags, weather, calendar | 7 days |
 | Random forest | scikit-learn | same table | 28 days |
-| LightGBM | boosted trees, one model for all systems or one per system | same table | 7 days |
+| LightGBM | boosted trees, one model for all systems or one per system | same table | 14 days |
 | CatBoost | boosted trees, one model for all systems | same table | 28 days |
-| Linear start | LightGBM that also reads the forecast of the linear model | same table | 7 days |
+| Linear start | LightGBM that also reads the forecast of the linear model | same table | 14 days |
 | Hybrid | linear start that also reads the forecast of Chronos-2 | same table | 14 days |
 | Chronos-2, tuned | Chronos-2 after 4,500 training steps on the twelve Spanish series | raw series, weather, calendar | 182 days |
 | GRU, N-HiTS, TFT | neural networks from `neuralforecast`, targets scaled per window | raw series, weather, calendar | 28 days |

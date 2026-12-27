@@ -46,10 +46,10 @@ PRETRAINED_SOURCE = "chronos2"
 TABULAR: Mapping[str, TabularPlan] = {
     "ridge": TabularPlan(SplineRidge),
     "random_forest": TabularPlan(random_forest, 28),
-    "lightgbm": TabularPlan(GradientBoosting),
-    "lightgbm_zone": TabularPlan(lambda: PerZone(GradientBoosting)),
+    "lightgbm": TabularPlan(GradientBoosting, 14),
+    "lightgbm_zone": TabularPlan(lambda: PerZone(GradientBoosting), 14),
     "catboost": TabularPlan(CatBoost, 28),
-    "linear_trees": TabularPlan(lambda: PerZone(LinearStart)),
+    "linear_trees": TabularPlan(lambda: PerZone(LinearStart), 14),
     "hybrid": TabularPlan(lambda: LinearStart(rounds=POOLED_ROUNDS), 14),
     "hybrid_zone": TabularPlan(lambda: PerZone(LinearStart), 14),
 }
