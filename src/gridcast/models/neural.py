@@ -1,13 +1,18 @@
 """Neural networks trained on all zones: GRU, N-HiTS and the Temporal Fusion Transformer.
 
-Every window is normalised on its own context before it enters the network, and the scaling is
-inverted afterwards. Without it, demand in the tens of thousands would dominate the loss and the
-network would collapse towards a constant.
+The demand of every window is normalised on its own context before it enters the network, and the
+scaling is inverted afterwards. Without it, demand in the tens of thousands would dominate the loss
+and the network would collapse towards a constant.
+
+The covariates are not scaled that way. A holiday flag is almost constant over two ordinary weeks,
+so dividing by its spread there would turn the next holiday into a value in the hundreds. Weather
+is standardised with the averages of the training years, and calendar values keep their own scale.
 """
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
+from functools import partial
 from typing import Any
 
 import numpy as np
@@ -23,6 +28,7 @@ HORIZON = 41
 CONTEXT = 336
 EVERY_WINDOW_HOURS = 1
 FREQUENCY = "h"
+WEATHER_COLUMNS = 6
 
 _COMMON: dict[str, Any] = {
     "h": HORIZON,
@@ -53,7 +59,14 @@ _SPECIFIC: dict[str, tuple[type, dict[str, Any]]] = {
 def describe(kind: str) -> str:
     """Return the settings of a network as text."""
     network, specific = _SPECIFIC[kind]
-    return f"{network.__name__} {_COMMON} {specific}"
+    return f"{network.__name__} {_COMMON} {specific} demand-only window scaling"
+
+
+def _demand_only(statistics: Callable[..., tuple[Any, Any]], **inputs: Any) -> tuple[Any, Any]:
+    """Return the shift and scale of a window, neutral for every channel after the demand."""
+    shift, scale = statistics(**inputs)
+    shift[:, :, 1:], scale[:, :, 1:] = 0.0, 1.0
+    return shift, scale
 
 
 def _hours(start: datetime, count: int) -> pd.DatetimeIndex:
@@ -85,13 +98,27 @@ class NeuralModel:
     history_days: int = 1460
     overrides: dict[str, Any] = field(default_factory=dict)
     fitted: NeuralForecast | None = None
+    weather_mean: Array = field(default_factory=lambda: np.zeros(WEATHER_COLUMNS, np.float32))
+    weather_spread: Array = field(default_factory=lambda: np.ones(WEATHER_COLUMNS, np.float32))
+
+    def _covariates(self, values: Array) -> pd.DataFrame:
+        scaled = values.copy()
+        scaled[:, :WEATHER_COLUMNS] -= self.weather_mean
+        scaled[:, :WEATHER_COLUMNS] /= self.weather_spread
+        return pd.DataFrame(scaled, columns=list(COVARIATES))
 
     def fit(self, series: Sequence[Series], before: date) -> "NeuralModel":
         """Train on the hours before local day ``before``."""
         make, specific = _SPECIFIC[self.kind]
         options = {**_COMMON, **specific, "max_steps": self.max_steps, **self.overrides}
-        self.fitted = NeuralForecast(models=[make(**options, alias="y_hat")], freq=FREQUENCY)
-        self.fitted.fit(training_frame(series, before, self.history_days), val_size=0)
+        network = make(**options, alias="y_hat")
+        network.scaler.compute_statistics = partial(_demand_only, network.scaler.compute_statistics)
+        table = training_frame(series, before, self.history_days)
+        weather = table[list(COVARIATES[:WEATHER_COLUMNS])].to_numpy()
+        self.weather_mean, self.weather_spread = weather.mean(axis=0), weather.std(axis=0) + 1e-6
+        table[list(COVARIATES)] = self._covariates(table[list(COVARIATES)].to_numpy())
+        self.fitted = NeuralForecast(models=[network], freq=FREQUENCY)
+        self.fitted.fit(table, val_size=0)
         return self
 
     def predict(self, windows: Sequence[Window]) -> list[Array]:
@@ -103,15 +130,13 @@ class NeuralModel:
             key = f"{index:06d}"
             first = item.hours[-1] - timedelta(hours=item.horizon - 1)
             start = first - timedelta(hours=len(item.context))
-            table = pd.DataFrame(item.past_covariates, columns=list(COVARIATES))
+            table = self._covariates(item.past_covariates)
             table.insert(0, "y", item.context)
             table.insert(0, "ds", _hours(start, len(item.context)))
             table.insert(0, "unique_id", key)
             past.append(table)
             padding = np.repeat(item.future_covariates[-1:], HORIZON - item.horizon, axis=0)
-            ahead = pd.DataFrame(
-                np.vstack([item.future_covariates, padding]), columns=list(COVARIATES)
-            )
+            ahead = self._covariates(np.vstack([item.future_covariates, padding]))
             ahead.insert(0, "ds", _hours(first, HORIZON))
             ahead.insert(0, "unique_id", key)
             future.append(ahead)
