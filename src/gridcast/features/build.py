@@ -169,7 +169,8 @@ def zone_weather(weather: pl.DataFrame, zone: Zone) -> pl.DataFrame:
 
     def weighted(expression: pl.Expr) -> pl.Expr:
         weight = pl.col("weight").filter(expression.is_not_null())
-        return (expression * pl.col("weight")).sum() / weight.sum()
+        total = (expression * pl.col("weight")).sum()
+        return pl.when(weight.sum() > 0).then(total / weight.sum())
 
     return (
         base.group_by("ts", "lead_days")
@@ -188,7 +189,8 @@ def weather_as_of(weather: pl.DataFrame, targets: pl.DataFrame) -> pl.DataFrame:
     """Attach to each ``(ts, issue)`` the freshest weather that was published at ``issue``.
 
     ``lead_days == 0`` marks observed weather; it is used only for hours that have no archived
-    forecast at all, which are the oldest training years.
+    forecast at all, which are the oldest training years. The archive reaches seven days ahead, so
+    seven days before, most hours have no forecast yet: they take the one of the day before them.
     """
     published = pl.col("ts") - pl.duration(days=pl.col("lead_days")) + PUBLICATION_LAG
     joined = targets.join(weather, on="ts", how="left")
@@ -197,7 +199,15 @@ def weather_as_of(weather: pl.DataFrame, targets: pl.DataFrame) -> pl.DataFrame:
     best = usable.sort("lead_days").unique(["ts", "issue"], keep="first")
     archived = weather.filter(is_forecast).select("ts").unique()
     observed = joined.filter(pl.col("lead_days") == 0).join(archived, on="ts", how="anti")
-    return pl.concat([best, observed]).sort("issue", "ts")
+    longest = weather.filter(pl.col("lead_days") == MAX_LEAD_DAYS).with_columns(
+        pl.col("ts") + timedelta(days=1)
+    )
+    beyond = (
+        targets.join(archived, on="ts", how="semi")
+        .join(best, on=["ts", "issue"], how="anti")
+        .join(longest, on="ts")
+    )
+    return pl.concat([best, observed, beyond]).sort("issue", "ts")
 
 
 WEATHER_COLUMNS = (
@@ -372,6 +382,14 @@ def weather_response(
     return {name: coefficients[..., i] for i, name in enumerate(names)}
 
 
+def expected_change() -> pl.Expr:
+    """Return the change in demand that the recent response to the weather explains."""
+    return pl.col("recent_bias") + pl.sum_horizontal(
+        pl.col(f"slope_{name}") * pl.col(f"{name}_change_ref") / scale
+        for name, scale in RESPONSE_SCALES.items()
+    )
+
+
 def build_features(
     zone_key: str,
     demand: pl.DataFrame,
@@ -423,13 +441,7 @@ def build_features(
                 for span in ("ref", "7d", "2d")
             },
         )
-        .with_columns(
-            expected_change=pl.col("recent_bias")
-            + pl.sum_horizontal(
-                pl.col(f"slope_{name}") * pl.col(f"{name}_change_ref") / scale
-                for name, scale in RESPONSE_SCALES.items()
-            )
-        )
+        .with_columns(expected_change=expected_change())
         .join(actual, on="ts", how="left")
         .sort("ts")
     )

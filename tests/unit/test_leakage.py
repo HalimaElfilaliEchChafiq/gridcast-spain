@@ -63,7 +63,7 @@ def demand() -> pl.DataFrame:
 
 
 @pytest.mark.parametrize("zone_key", ["balearic", "tenerife"])
-@pytest.mark.parametrize("lead", [1, 2, 6])
+@pytest.mark.parametrize("lead", [1, 2, 6, 7])
 @pytest.mark.parametrize(
     "day", [date(2025, 2, 12), date(2024, 10, 27), date(2025, 3, 30), date(2025, 3, 31)], ids=str
 )
