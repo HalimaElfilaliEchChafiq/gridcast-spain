@@ -23,6 +23,16 @@ pnpm lint
 pnpm test
 ```
 
+The tests of the neural and statistical models need the training environment, so CI leaves them out.
+Run them after a change to those models:
+
+```sh
+UV_PROJECT_ENVIRONMENT=.venv-train uv sync --group train
+.venv-train/bin/python -m pytest tests/training
+```
+
+On Windows, use `$env:UV_PROJECT_ENVIRONMENT = ".venv-train"` and `.venv-train/Scripts/python.exe`.
+
 The commit hooks run the fast checks. CI runs all of them, builds the containers and opens the
 dashboard in a browser.
 

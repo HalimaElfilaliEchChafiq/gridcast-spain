@@ -105,6 +105,15 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm exec playwright install --with-deps chromium
           pnpm e2e
+      - name: Dashboard without a server
+        env:
+          GRIDCAST_DATA_DIR: seed
+        run: |
+          make static
+          python3 -m http.server 8411 --directory web/dist-static &
+          sleep 2
+          curl --fail --silent http://127.0.0.1:8411/ | grep "GridCast"
+          curl --fail --silent http://127.0.0.1:8411/static/leaderboard.json | grep '"ensemble"'
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: gridcast-spain:1.0.0

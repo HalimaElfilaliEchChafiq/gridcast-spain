@@ -38,6 +38,6 @@ values:
 
 - On the validation year this lowered the national error more than any other single change.
 - The best ensemble needs the output of `gridcast train`. Without it, the linear model and the trees
-  run alone on any processor, and the dashboard says which models are behind a forecast.
+  run alone on any processor. The log of `gridcast backtest` names the models behind each publication.
 - The training period of Chronos-2 ended before its release in October 2025, so the test year is new
   to it. The validation year may not be.

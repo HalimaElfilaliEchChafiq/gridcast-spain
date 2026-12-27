@@ -1,4 +1,5 @@
 dist
+dist-static
 storybook-static
 pnpm-lock.yaml
 src/lib/schema.d.ts

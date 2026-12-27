@@ -165,7 +165,7 @@ def sample(
 @app.command()
 def export(
     folder: Annotated[Path, typer.Argument(help="Where to write the files.")] = Path(
-        "web/public/static"
+        "web/dist-static/static"
     ),
     days: int = EXPORT_DAYS,
 ) -> None:

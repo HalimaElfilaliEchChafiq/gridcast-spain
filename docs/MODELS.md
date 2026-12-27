@@ -25,7 +25,7 @@ Moirai 2.0 was considered and left out: its weights have a non-commercial licens
 
 | Name | What it is | Inputs | Trained again every |
 |---|---|---|---|
-| Ridge | linear model per system and time of day, with spline temperature curves | lags, weather, calendar | 14 days |
+| Ridge | one linear model per system on spline-expanded features | lags, weather, calendar | 14 days |
 | Random forest | scikit-learn | same table | 28 days |
 | LightGBM | boosted trees, one model for all systems or one per system | same table | 14 days |
 | CatBoost | boosted trees, one model for all systems | same table | 28 days |

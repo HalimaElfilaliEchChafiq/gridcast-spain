@@ -7,7 +7,7 @@
 !LICENSE
 **/node_modules
 **/dist
-web/public/static
+**/dist-static
 **/storybook-static
 **/__pycache__
 **/test-results

@@ -3,7 +3,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist', 'storybook-static', 'src/lib/schema.d.ts', '*.config.js', 'scripts'] },
+  { ignores: ['dist', 'dist-static', 'storybook-static', 'src/lib/schema.d.ts', '*.config.js', 'scripts'] },
   ...tseslint.configs.strictTypeChecked,
   { languageOptions: { parserOptions: { projectService: true } } },
   reactHooks.configs.flat.recommended,

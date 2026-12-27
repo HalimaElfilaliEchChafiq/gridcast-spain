@@ -4,7 +4,7 @@ Date checked: 2026-12-26. Status: accepted.
 
 ## Context
 
-The project needs at least six years of hourly demand for eleven systems of very different sizes, and
+The project needs at least six years of hourly demand for twelve series of very different sizes, and
 it must run without an account.
 
 ## Options considered

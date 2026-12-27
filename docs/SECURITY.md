@@ -10,13 +10,13 @@ and the computer it runs on.
 
 | Threat (STRIDE) | Where | Control |
 |---|---|---|
-| Spoofing a data source | downloads | HTTPS with certificate checks; host names are fixed in the code |
+| Spoofing a data source | downloads | HTTPS with certificate checks; host names come from the code or from `GRIDCAST_CURVE_BASE_URL`, never from a request |
 | Tampering with data | downloads | Pandera contracts reject duplicates, impossible values and wrong units before storage |
 | Tampering with the build | dependencies | lockfiles for Python and JavaScript, frozen installs, `pip-audit` and `pnpm audit` in CI, CI actions pinned to a commit |
 | Repudiation | scheduler | structured logs of every download, fold and publication |
 | Information disclosure | repository | `gitleaks` on the whole history, a guard against private files, local paths and e-mail addresses |
 | Information disclosure | API errors | messages name the unknown zone or day, never a path or a stack trace |
-| Denial of service | API | answers come from memory; scenario inputs have limits (8 degrees either way, one day); container memory is capped |
+| Denial of service | API | answers come from memory; scenario inputs have limits (8 degrees either way, one day); the memory of the API and the scheduler is capped |
 | Elevation of privilege | containers | user 10001, no capabilities, `no-new-privileges`, no build tools in the final image |
 | Script injection | dashboard | content security policy with only its own origin, React escaping, no raw HTML |
 

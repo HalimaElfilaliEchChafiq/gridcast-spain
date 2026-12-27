@@ -2,7 +2,7 @@
 LAST_DAY ?= 2026-12-25
 PORT ?= 8410
 
-.PHONY: setup setup-train test bench reproduce reproduce-cpu
+.PHONY: setup setup-train test bench static reproduce reproduce-cpu
 
 setup:
 	uv sync --frozen
@@ -24,6 +24,13 @@ bench:
 	docker run --rm --add-host=host.docker.internal:host-gateway \
 	  -e BASE_URL=http://host.docker.internal:$(PORT) \
 	  -v "$(CURDIR)/tests/perf:/perf:ro" grafana/k6:2.4.0 run /perf/api.js
+
+# The dashboard as plain files, for any free static host.
+static:
+	cd web && VITE_STATIC=true pnpm exec vite build --outDir dist-static
+	cp web/dist-static/index.html web/dist-static/404.html
+	echo "/* /index.html 200" > web/dist-static/_redirects
+	uv run gridcast export web/dist-static/static
 
 reproduce:
 	uv run gridcast data

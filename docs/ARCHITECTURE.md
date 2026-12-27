@@ -28,14 +28,16 @@ Three public sources feed it. None of them needs an account.
 | Publisher | `gridcast.serving.publish` | writes the compact tables that the API reads |
 | API | `gridcast.serving.api` | read-only answers and the what-if endpoint |
 | Dashboard | `web/` | React application, served by the API or as static files |
-| Scheduler | `gridcast.scheduler` | runs the refresh every day at 10:05 Madrid time |
+| Scheduler | `gridcast.scheduler` | runs the refresh every day at 10:05 Madrid time, and every hour after a failure |
 
 ## The life of a forecast
 
 1. The scheduler downloads everything since ten days before the newest stored day. The source may
    still correct recent days, and a pause of the scheduler leaves no gap.
 2. Demand is validated: no duplicates, plausible range for the zone, 23, 24 or 25 local hours per day.
-   Gaps stay gaps.
+   Gaps stay gaps, and an impossible value becomes one. Hours in which a meter repeats the same value
+   for four hours or more are not scored; they stay in the training data, where they are under
+   0.3 % of the hours of Ceuta and Melilla and none elsewhere.
 3. The feature builder makes one row for each hour of tomorrow. `issue_time()` is the cutoff; anything
    published later cannot enter ([ADR 0001](adr/0001-issue-time.md),
    [ADR 0002](adr/0002-weather-as-forecast.md)).
@@ -48,8 +50,8 @@ Three public sources feed it. None of them needs an account.
    loads the tables again without a restart.
 
 Finished folds are reused only when nothing they depend on has changed. The file name of each fold
-carries a digest of the demand it could see, the settings of the model and, for combined models, the
-forecasts it reads.
+carries a digest of every feature value and target up to the end of the fold and of the settings of the
+model, including the revision of pretrained weights.
 
 Scores compare models on the same hours: an hour counts only when every model of that system has
 forecast it, and a model with less than 98 % of the hours is left out of the ranking.
@@ -78,7 +80,21 @@ data/
 ```
 
 Timestamps are stored in UTC. Days are always local: `Europe/Madrid`, or `Atlantic/Canary` for the
-Canary Islands. `Store.query()` runs SQL on the demand files through DuckDB.
+Canary Islands. DuckDB runs SQL on the demand files:
+
+```sh
+uv run gridcast query "SELECT zone, max(value) AS record FROM demand GROUP BY zone"
+```
+
+Only one process writes at a time. A file lock makes a second one wait, for example when the daily
+refresh starts during a long download. Readers never see half a file, because each table is written
+next to the final one and then replaces it.
+
+## Hosting without a server
+
+`scripts/export_static.ps1` (or `make static`) builds the dashboard as plain files that hold the
+published forecasts of the last 90 days. Upload `web/dist-static` to any static host. The what-if page
+then interpolates between stored scenarios instead of asking the model.
 
 ## Containers
 
@@ -88,7 +104,7 @@ One image serves every role; only the command differs.
 |---|---|---|
 | `sample` | `gridcast sample --if-empty` | first start only |
 | `app` | `gridcast serve` | always |
-| `scheduler` | `gridcast schedule` | always, works at 10:05 |
+| `scheduler` | `gridcast schedule` | always, works from 10:05 until tomorrow has a forecast |
 | `data`, `backtest` | `gridcast data`, `gridcast backtest` | on request, profile `full` |
 | `train` | `gridcast train` | on request, profile `gpu`, own image with PyTorch |
 

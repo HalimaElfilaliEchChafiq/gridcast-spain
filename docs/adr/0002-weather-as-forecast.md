@@ -30,6 +30,6 @@ live, not at the geographic centre.
 - Validation and test never see a measurement.
 - Training mixes reanalysis (before 2024) and forecasts (after). Forecasts are noisier, so weather
   effects learned from the old years are slightly too strong.
-- `docs/PERFORMANCE.md` reports one run with perfect weather, labelled as such, to show what the
-  shortcut would have been worth.
+- `gridcast perfect-weather` repeats a year with measured weather, labelled as such, to show what the
+  shortcut would have been worth. [PERFORMANCE.md](../PERFORMANCE.md) has the result.
 - Data by Open-Meteo.com, CC BY 4.0.

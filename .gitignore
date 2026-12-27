@@ -46,6 +46,7 @@ mutants/
 # Web
 node_modules/
 dist/
+dist-static/
 storybook-static/
 playwright-report/
 test-results/
@@ -58,4 +59,3 @@ test-results/
 .DS_Store
 Thumbs.db
 web/.storybook/storybook.lock
-web/public/static/
