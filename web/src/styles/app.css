@@ -317,6 +317,7 @@ kbd {
 .stepper {
   display: flex;
   min-inline-size: 226px;
+  min-block-size: 36px;
 }
 .stepper-day {
   position: relative;
@@ -1336,6 +1337,11 @@ button.legend-item:disabled {
   }
 }
 @media (width <= 560px) {
+  /* A line of its own from the start: otherwise the header grows when the typeface arrives. */
+  .topbar-tools:has(.stepper) {
+    flex: 1 0 100%;
+    justify-content: flex-end;
+  }
   .map-label {
     font-size: 27px;
   }
