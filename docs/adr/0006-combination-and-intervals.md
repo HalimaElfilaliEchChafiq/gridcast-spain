@@ -9,8 +9,9 @@ the weights while looking at the test year.
 
 ## Decision
 
-- Every model is replayed over two years. The first is the validation year, used for every choice;
-  the second is the test year, looked at once.
+- Every choice was made on the validation year. The test year is replayed once, for the results.
+- The replay starts 215 days before the scored year: 120 days of forecasts to learn the first weights
+  from, then 90 days for the first intervals, and a small margin.
 - For each zone and each week, non-negative weights that sum to one are fitted on the preceding 120
   days, then pulled 15 % towards equal weights.
 - Part of the relative error of the latest complete days is carried over to the next forecast.

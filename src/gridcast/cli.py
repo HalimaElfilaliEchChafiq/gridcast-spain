@@ -71,7 +71,7 @@ def data(start: str = HISTORY_START) -> None:
 def backtest(
     last_day: Annotated[str, typer.Option(help="Last day to forecast; default tomorrow.")] = "",
 ) -> None:
-    """Replay the last two years, build the final forecast and publish it."""
+    """Replay the last year and its run-in, build the final forecast and publish it."""
     last = _day(last_day) if last_day else None
     service.forecast_and_publish(get_settings(), service.full_scope(), last)
     typer.echo("Ready. Open the dashboard to see the results.")

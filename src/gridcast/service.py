@@ -24,6 +24,7 @@ from gridcast.backtest.protocol import Period
 from gridcast.backtest.week_ahead import run_week_ahead, score_week_ahead
 from gridcast.data.pipeline import update_curves, update_weather
 from gridcast.data.store import Store
+from gridcast.models import ensemble, intervals
 from gridcast.models.tabular import GradientBoosting
 from gridcast.serving.publish import OPERATOR, publish
 from gridcast.serving.repository import PUBLISH_MARKER
@@ -38,6 +39,8 @@ WARM_UP_DAYS = 181
 FOLD_ANCHOR_DAYS = 28
 REFRESH_DAYS = 10
 EVALUATION_DAYS = 365
+# Before the scored year: the past that the weights and the intervals of its first day look at.
+RUN_IN_DAYS = ensemble.WINDOW_DAYS + intervals.WINDOW_DAYS + 5
 # Chosen on the validation year. The first group needs the forecasts of `gridcast train`.
 BEST_MEMBERS = ("hybrid", "hybrid_zone", "chronos2_tuned")
 CPU_MEMBERS = ("ridge", "lightgbm_zone", "linear_trees")
@@ -62,7 +65,7 @@ class Scope:
 def full_scope() -> Scope:
     """Return the scope behind the published results."""
     first = HISTORY_START + timedelta(days=WARM_UP_DAYS)
-    return Scope(first, 2 * EVALUATION_DAYS, EVALUATION_DAYS, CPU_MEMBERS)
+    return Scope(first, RUN_IN_DAYS + EVALUATION_DAYS, EVALUATION_DAYS, CPU_MEMBERS)
 
 
 def sample_scope(today: date) -> Scope:
