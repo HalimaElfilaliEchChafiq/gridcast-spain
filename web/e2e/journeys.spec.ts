@@ -37,6 +37,29 @@ for (const { path, heading } of PAGES) {
   });
 }
 
+test('nothing jumps while a page loads', async ({ page }) => {
+  await page.addInitScript(() => {
+    const seen = window as unknown as { shift: number };
+    seen.shift = 0;
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as (PerformanceEntry & { value: number })[])
+        seen.shift += entry.value;
+    }).observe({ type: 'layout-shift', buffered: true });
+  });
+  // A slow answer keeps the placeholders on screen long enough to be compared with the content.
+  await page.route('**/api/**', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await route.continue();
+  });
+  for (const path of ['/', '/forecast', '/backtest', '/leaderboard', '/what-if', '/data']) {
+    await page.goto(path);
+    await expect(page.locator('.skeleton')).toHaveCount(0);
+    await page.waitForTimeout(300);
+    const shift = await page.evaluate(() => (window as unknown as { shift: number }).shift);
+    expect(shift, path).toBeLessThan(0.05);
+  }
+});
+
 test('choosing a system and a day keeps both in the address', async ({ page }) => {
   await page.goto('/');
   await page

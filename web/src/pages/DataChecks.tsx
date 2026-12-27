@@ -18,6 +18,25 @@ const MADRID = 'Europe/Madrid';
 /** The end of a period is the first instant after it. */
 const lastDay = (period: Quality['flagged'][number]) => localDay(period.end, MADRID, -1);
 
+type Day = Quality['days'][number];
+interface Run {
+  first: Day;
+  last: Day;
+  look: string;
+}
+
+/** Neighbouring days that look the same become one bar: thousands of elements are slow on a phone. */
+function runs(days: Day[]): Run[] {
+  const found: Run[] = [];
+  for (const day of days) {
+    const look = day.status === 'abnormal' && day.expected === 23 ? 'short' : day.status;
+    const open = found.at(-1);
+    if (open?.look === look && dayOfYear(day.day) === dayOfYear(open.last.day) + 1) open.last = day;
+    else found.push({ first: day, last: day, look });
+  }
+  return found;
+}
+
 function DayCalendar({ data }: { data: Quality }) {
   const years = new Map<string, Quality['days']>();
   for (const day of data.days) {
@@ -53,12 +72,16 @@ function DayCalendar({ data }: { data: Quality }) {
                     {period.reason.split(/:| of the | at /)[0]}
                   </span>
                 ))}
-              {days.map((d) => (
+              {runs(days).map(({ first, last, look }) => (
                 <i
-                  key={d.day}
-                  className={`is-${d.status === 'abnormal' && d.expected === 23 ? 'short' : d.status}`}
-                  style={{ gridColumnStart: dayOfYear(d.day) }}
-                  title={`${shortDay(d.day)}: ${d.hours} of ${d.expected} hours, ${STATUS[d.status as keyof typeof STATUS]}`}
+                  key={first.day}
+                  className={`is-${look}`}
+                  style={{ gridColumn: `${dayOfYear(first.day)} / ${dayOfYear(last.day) + 1}` }}
+                  title={
+                    first === last
+                      ? `${shortDay(first.day)}: ${first.hours} of ${first.expected} hours, ${STATUS[first.status as keyof typeof STATUS]}`
+                      : `${shortDay(first.day)} to ${shortDay(last.day)}: ${STATUS[first.status as keyof typeof STATUS]}`
+                  }
                 />
               ))}
             </div>

@@ -1,54 +1,14 @@
-import { LineChart } from 'echarts/charts';
-import {
-  GridComponent,
-  MarkAreaComponent,
-  MarkLineComponent,
-  MarkPointComponent,
-  TooltipComponent,
-} from 'echarts/components';
-import { init, use as register, type EChartsCoreOption, type ECharts } from 'echarts/core';
-import { CanvasRenderer } from 'echarts/renderers';
-import { useEffect, useRef } from 'react';
+import { lazy, Suspense } from 'react';
 
-register([
-  LineChart,
-  GridComponent,
-  TooltipComponent,
-  MarkLineComponent,
-  MarkAreaComponent,
-  MarkPointComponent,
-  CanvasRenderer,
-]);
+import type { CanvasProps } from './Canvas';
 
-interface EChartProps {
-  option: EChartsCoreOption;
-  label: string;
-  className?: string;
-}
+const Canvas = lazy(async () => ({ default: (await import('./Canvas')).Canvas }));
 
-/** A thin wrapper: one canvas, resized with its box, described for screen readers. */
-export function EChart({ option, label, className }: EChartProps) {
-  const box = useRef<HTMLDivElement>(null);
-  const chart = useRef<ECharts | null>(null);
-
-  useEffect(() => {
-    if (!box.current) return;
-    const instance = init(box.current);
-    chart.current = instance;
-    const observer = new ResizeObserver(() => {
-      instance.resize();
-    });
-    observer.observe(box.current);
-    return () => {
-      observer.disconnect();
-      instance.dispose();
-      chart.current = null;
-    };
-  }, []);
-
-  useEffect(() => {
-    chart.current?.setOption(option, { notMerge: true });
-  }, [option]);
-
-  return <div ref={box} role="img" aria-label={label} className={className} />;
+/** A chart whose library loads after the text of the page, so a slow phone shows the numbers first. */
+export function EChart(props: CanvasProps) {
+  return (
+    <Suspense fallback={<div className={`skeleton ${props.className ?? ''}`} aria-hidden="true" />}>
+      <Canvas {...props} />
+    </Suspense>
+  );
 }

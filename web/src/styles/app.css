@@ -1298,6 +1298,17 @@ button.legend-item:disabled {
   .board-row svg {
     display: none;
   }
+  /* The switch and the note that replaces it on a holiday take the same space. */
+  .controls .control-switch,
+  .controls .flag {
+    flex: 1 0 100%;
+    min-block-size: 36px;
+    margin: 0;
+  }
+  /* The list is one line here, so its placeholder is one line of the same height. */
+  .board .skeleton-row ~ .skeleton-row {
+    display: none;
+  }
   .board ul {
     display: flex;
   }
