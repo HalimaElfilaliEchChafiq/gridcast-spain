@@ -8,6 +8,7 @@ made two days ahead, which are published for every hour of the horizon.
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from typing import Protocol
 
 import numpy as np
 import numpy.typing as npt
@@ -61,6 +62,14 @@ class Window:
     def horizon(self) -> int:
         """Return the number of steps to forecast, including the rest of the issue day."""
         return len(self.future_covariates)
+
+
+class SequenceModel(Protocol):
+    """Turns windows into forecast paths."""
+
+    def predict(self, windows: Sequence[Window]) -> list[Array]:
+        """Return one median path per window."""
+        ...
 
 
 def fill_from_past(values: Array, period: int = WEEK_HOURS) -> Array:

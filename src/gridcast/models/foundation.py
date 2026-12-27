@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from tempfile import TemporaryDirectory
-from typing import Any, Protocol
+from typing import Any
 
 import numpy as np
 import torch
@@ -44,14 +44,6 @@ TUNING_RATE = 1e-5
 TUNING_STEPS = 1200
 TUNING_BATCH = 60
 MEDIAN = 0.5
-
-
-class SequenceModel(Protocol):
-    """Turns windows into forecast paths."""
-
-    def predict(self, windows: Sequence[Window]) -> list[Array]:
-        """Return one median path per window."""
-        ...
 
 
 def _device() -> str:

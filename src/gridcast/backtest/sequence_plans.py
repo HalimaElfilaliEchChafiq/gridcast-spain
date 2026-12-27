@@ -8,10 +8,10 @@ from pathlib import Path
 from gridcast.backtest.pipeline import backtest_dir, store_forecasts
 from gridcast.backtest.protocol import Period
 from gridcast.backtest.sequence_run import load_series, run_sequence
-from gridcast.models.foundation import CONTEXT, Chronos2, SequenceModel, TimesFM25, TiRex2
+from gridcast.models.foundation import CONTEXT, Chronos2, TimesFM25, TiRex2
 from gridcast.models.neural import CONTEXT as NEURAL_CONTEXT
 from gridcast.models.neural import NeuralModel
-from gridcast.models.sequence import Series
+from gridcast.models.sequence import SequenceModel, Series
 from gridcast.models.statistical import StatisticalModel
 
 CHRONOS_CONTEXT = 1024

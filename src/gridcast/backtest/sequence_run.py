@@ -11,8 +11,7 @@ import structlog
 from gridcast.backtest.dataset import load_zone_weather
 from gridcast.backtest.protocol import Period, folds
 from gridcast.data.store import Store
-from gridcast.models.foundation import SequenceModel
-from gridcast.models.sequence import Series, build_series, forecast_table, window
+from gridcast.models.sequence import SequenceModel, Series, build_series, forecast_table, window
 from gridcast.timeutil import date_range
 from gridcast.zones import ZONES
 

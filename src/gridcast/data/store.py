@@ -54,7 +54,8 @@ class Store:
         """Add rows to a table; new rows replace stored ones with the same keys."""
         path = self.root / f"{name}.parquet"
         if path.exists():
-            frame = pl.concat([pl.read_parquet(path), frame.select(pl.read_parquet_schema(path))])
+            stored = pl.read_parquet(path)
+            frame = pl.concat([stored, frame.select(stored.columns)])
         self.write_table(name, frame.unique(keys, keep="last", maintain_order=True))
 
     def has_table(self, name: str) -> bool:

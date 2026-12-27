@@ -99,3 +99,9 @@ addopts = "-q --strict-markers"
 [tool.coverage.run]
 branch = true
 source = ["gridcast"]
+# These modules need PyTorch or statsforecast. `tests/training` covers them in the training
+# environment; see docs/PERFORMANCE.md.
+omit = ["*/models/foundation.py", "*/models/neural.py", "*/models/statistical.py", "*/backtest/sequence_plans.py"]
+
+[tool.coverage.report]
+fail_under = 85
