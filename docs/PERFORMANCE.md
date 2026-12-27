@@ -81,7 +81,8 @@ The first `docker compose up --build` takes about 15 minutes: 6 for the image, a
 sample and train its two models. A later start takes 6 seconds.
 
 The full download, from an empty folder, takes 2 hours and 28 minutes and stores 289 MB. The time
-includes a pause of 19 minutes at the hourly limit of the free weather service.
+includes a pause of 19 minutes at the hourly limit of the free weather service. The processor backtest
+after it takes 1 hour and 37 minutes in a container that may use 7 GB of memory.
 
 ## What perfect weather would be worth
 

@@ -36,6 +36,7 @@ cost in the year before, so 0.5 means half that error.
 
 - On the peninsula the error is 67 % lower than repeating last week. The best single model reaches 1.60 %, and
   the version for computers without a graphics card 1.73 %. 19 models were compared.
+- The 95 % range holds 92.7 to 95.0 % of the hours, depending on the system.
 - The grid operator's curve stays more accurate. It is revised during the day it describes, while
   GridCast is fixed at 10:00 the day before ([ADR 0004](docs/adr/0004-operator-comparison.md)).
 - A week ahead, the daily demand of the peninsula is forecast with an error of 1.76 %, against 4.49 % for
@@ -150,7 +151,7 @@ it and prepares it.
 | Content | latest 100 days, all systems | everything since 1 January 2018 |
 | Download time | about 7 minutes | about 2.5 hours |
 | Disk space | under 50 MB | about 300 MB |
-| Then | trains two small models by itself | the backtest takes about 2 hours on a processor |
+| Then | trains two small models by itself | the backtest takes about 1 hour 40 minutes on a processor |
 | You see at the end | `Ready. Open the dashboard to see tomorrow's forecast.` | `Data ready.` |
 
 **Full option.** Stop the application, run the download, then the backtest, and start again:
@@ -250,10 +251,11 @@ peninsula; the table at the top needs the card. macOS and Linux use `make reprod
 |---|---|---|
 | Download | 2.5 hours | 2.5 hours |
 | Neural and pretrained models, and the reference models | left out | 12 hours |
-| Backtest of the ensemble | 2 hours | 5 hours |
+| Backtest of the ensemble | 1 hour 40 minutes | 5 hours |
 | Week-ahead test | 3 hours | 3 hours |
 
-The training times add up the logged time of every fold. Some folds ran next to other work, so a quiet
+The download and the processor backtest were timed from start to end. The other times add up the logged
+time of every fold. Some folds ran next to other work, so a quiet
 computer can be faster. Measured on an Intel Core i7-13620H with 32 GB of memory and an RTX 5060 Laptop card.
 
 ## Troubleshooting
