@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor
 from datetime import date, timedelta
+from multiprocessing import get_context
 from pathlib import Path
 
 import polars as pl
@@ -13,6 +14,8 @@ from gridcast.timeutil import date_range
 from gridcast.zones import ZONES
 
 BUILD_WORKERS = 4
+# A copy of a process that already runs threads can wait forever, so every worker starts fresh.
+WORKERS = get_context("spawn")
 WEATHER_TABLES = ("weather_observed", "weather_forecast")
 
 
@@ -49,7 +52,7 @@ def build_dataset(
 ) -> pl.DataFrame:
     """Build the feature rows of several zones in parallel processes."""
     n = len(zones)
-    with ProcessPoolExecutor(min(BUILD_WORKERS, n)) as pool:
+    with ProcessPoolExecutor(min(BUILD_WORKERS, n), mp_context=WORKERS) as pool:
         parts = pool.map(
             _build_one, [root] * n, zones, [start] * n, [end] * n, [lead] * n, [weather] * n
         )

@@ -37,7 +37,7 @@ from gridcast.models.tabular import GradientBoosting
 from gridcast.serving.publish import OPERATOR, publish
 from gridcast.serving.repository import published_day
 from gridcast.settings import Settings
-from gridcast.zones import ZONES
+from gridcast.zones import OPERATOR_ZONES, ZONES
 
 log = structlog.get_logger()
 
@@ -123,7 +123,11 @@ def download(settings: Settings, start: date, today: date) -> None:
         update_curves(settings, "demand", zones, start, tomorrow)
         try:
             update_curves(
-                settings, "operator_forecast", zones, max(start, OPERATOR_START), tomorrow
+                settings,
+                "operator_forecast",
+                list(OPERATOR_ZONES),
+                max(start, OPERATOR_START),
+                tomorrow,
             )
         except SourceUnavailableError as error:
             log.warning("operator_forecast_missing", error=str(error))

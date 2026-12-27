@@ -7,6 +7,7 @@ import polars as pl
 import pytest
 from pandera.errors import SchemaError, SchemaErrors
 
+from gridcast.backtest.dataset import WORKERS
 from gridcast.backtest.protocol import Period
 from gridcast.backtest.run import run_tabular
 from gridcast.data.contracts import demand_contract, drop_frozen_values
@@ -144,3 +145,7 @@ def test_equal_values_with_a_gap_between_them_are_not_frozen() -> None:
         {"ts": [datetime(2026, 7, 7, h, tzinfo=UTC) for h in hours], "value": 28.0}
     )
     assert drop_frozen_values(frame).height == len(hours)
+
+
+def test_workers_never_copy_a_process_with_threads() -> None:
+    assert WORKERS.get_start_method() == "spawn"

@@ -1,6 +1,7 @@
 """Command line entry point."""
 
 import logging
+import multiprocessing
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Any
@@ -17,7 +18,7 @@ from gridcast.data.store import Store
 from gridcast.scheduler import run_forever
 from gridcast.serving.export import EXPORT_DAYS, export_static
 from gridcast.settings import get_settings
-from gridcast.zones import ZONES
+from gridcast.zones import OPERATOR_ZONES, ZONES
 
 
 class Commands(TyperGroup):
@@ -40,6 +41,8 @@ FORECAST_HISTORY_START = "2024-01-01"
 @app.callback()
 def configure() -> None:
     """Forecast Spanish electricity demand one day ahead."""
+    # Libraries that start their own processes must not copy one that already runs threads.
+    multiprocessing.set_start_method("spawn", force=True)
     level = logging.getLevelNamesMapping()[get_settings().log_level.upper()]
     structlog.configure(wrapper_class=structlog.make_filtering_bound_logger(level))
 
@@ -67,7 +70,9 @@ def operator_forecast(
 ) -> None:
     """Download the grid operator's own demand forecast, the reference to compare with."""
     last = _day(end) if end else service.today_in_spain()
-    update_curves(get_settings(), "operator_forecast", zone or list(ZONES), _day(start), last)
+    update_curves(
+        get_settings(), "operator_forecast", zone or list(OPERATOR_ZONES), _day(start), last
+    )
 
 
 @app.command()

@@ -118,3 +118,6 @@ _ZONES = (
     Zone("melilla", "Melilla", "Peninsula", "MELILLAAU", MADRID, ("melilla",), ("ML",)),
 )
 ZONES: dict[str, Zone] = {zone.key: zone for zone in _ZONES}
+
+# The grid operator publishes no forecast for the two cities in Africa.
+OPERATOR_ZONES = tuple(key for key in ZONES if key not in {"ceuta", "melilla"})
