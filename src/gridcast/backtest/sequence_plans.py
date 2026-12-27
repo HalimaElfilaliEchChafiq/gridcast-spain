@@ -1,7 +1,7 @@
 """Plans for the models that need PyTorch: statistical, neural and pretrained."""
 
 from collections.abc import Callable, Mapping, Sequence
-from datetime import date, timedelta
+from datetime import date
 from pathlib import Path
 
 from gridcast.backtest.pipeline import backtest_dir, store_forecasts
@@ -22,6 +22,8 @@ from gridcast.models.statistical import ETS_FORM, StatisticalModel
 
 CHRONOS_CONTEXT = 1024
 STATISTICAL_CONTEXT = 1344
+# Two years of history are enough for the first tuning; its forecasts feed the hybrid models.
+FIRST_TUNED_DAY = date(2020, 12, 13)
 
 
 def _loaded_once(load: Callable[[], SequenceModel]) -> Maker:
@@ -56,7 +58,7 @@ SEQUENCE: Mapping[str, SequencePlan] = {
         Chronos2.tuned,
         CHRONOS_CONTEXT,
         182,
-        earlier_builds=8,
+        first_build=FIRST_TUNED_DAY,
         settings=f"{_CHRONOS} {TUNING_SETTINGS}",
     ),
     "timesfm25": SequencePlan(
@@ -77,9 +79,8 @@ def run_sequence_models(
     series = load_series(root, period.end)
     for name in names:
         plan = SEQUENCE[name]
-        earlier = Period(
-            period.start - timedelta(days=plan.earlier_builds * plan.refit_days), period.end
+        span = (
+            history if plan.whole_history else Period(plan.first_build or period.start, period.end)
         )
-        span = history if plan.whole_history else earlier
         table = run_sequence(name, plan, series, span, backtest_dir(root) / "folds")
         store_forecasts(root, name, table)

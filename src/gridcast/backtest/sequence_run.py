@@ -25,7 +25,8 @@ class SequencePlan:
     """How to build a sequence model, what it sees and how many days one build serves.
 
     A model whose forecasts become a feature needs forecasts of older days too: the whole history
-    when it never learns, or a number of ``earlier_builds``, each trained on the days before it.
+    when it never learns, or everything since ``first_build``, each build learning from the days
+    before it. That day is fixed, so finished builds stay valid while the backtest moves on.
     ``settings`` describes the model in words; a change makes every fold run again.
     """
 
@@ -33,7 +34,7 @@ class SequencePlan:
     context_hours: int
     refit_days: int
     whole_history: bool = False
-    earlier_builds: int = 0
+    first_build: date | None = None
     settings: str = ""
 
 

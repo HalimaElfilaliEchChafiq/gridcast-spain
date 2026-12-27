@@ -5,3 +5,5 @@ pnpm-lock.yaml
 src/lib/schema.d.ts
 src/charts/spain.json
 openapi.json
+test-results
+playwright-report
