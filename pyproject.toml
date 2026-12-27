@@ -108,3 +108,26 @@ omit = ["*/models/foundation.py", "*/models/neural.py", "*/models/statistical.py
 
 [tool.coverage.report]
 fail_under = 85
+
+[tool.mutmut]
+# The arithmetic behind every published number. mutmut needs Linux: scripts/mutation.ps1.
+source_paths = ["src/"]
+only_mutate = [
+  "src/gridcast/timeutil.py",
+  "src/gridcast/backtest/metrics.py",
+  "src/gridcast/backtest/protocol.py",
+  "src/gridcast/data/curves.py",
+  "src/gridcast/models/correction.py",
+  "src/gridcast/models/ensemble.py",
+  "src/gridcast/models/intervals.py",
+]
+pytest_add_cli_args_test_selection = [
+  "tests/unit/test_backtest.py",
+  "tests/unit/test_correction.py",
+  "tests/unit/test_ensemble.py",
+  "tests/unit/test_metrics.py",
+  "tests/unit/test_time_and_curves.py",
+]
+# Polars starts threads, which do not survive a fork of the process that ran the tests.
+process_isolation = "forkserver"
+also_copy = ["README.md", "LICENSE"]
