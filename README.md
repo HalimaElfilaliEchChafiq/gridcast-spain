@@ -97,11 +97,11 @@ The address in the log is the one inside the container. Open the one in the next
 Go to <http://127.0.0.1:8410>. A five-step tour:
 
 1. **Overview:** the map shows which systems expect more or less demand than normal. Click one.
-2. **Zone forecast:** the line is the forecast and the bands are the uncertainty. Move the pointer over
+2. **Forecast:** the line is the forecast and the bands are the uncertainty. Move the pointer over
    the chart, and use the arrows to go back to past days with their actual demand.
 3. **Backtest:** pick a model and see at which hours and weekdays it struggles.
 4. **Leaderboard:** compare every model with last week's value and with the grid operator.
-5. **What-if:** drag the temperature, or make tomorrow a holiday.
+5. **What if:** drag the temperature, or make tomorrow a holiday.
 
 The sample learns from 100 days only, so its errors are larger than the results above.
 
