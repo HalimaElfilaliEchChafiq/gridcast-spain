@@ -38,6 +38,7 @@ CARDS = {
     ),
 }
 CONTEXT = 2048
+TIREX_BATCH = 32  # takes 2.6 GB of video memory; the library default of 512 cannot fit in 8 GB
 TUNING_CONTEXT = 672
 TUNING_HORIZON = 40
 TUNING_RATE = 1e-5
@@ -191,13 +192,21 @@ class TiRex2:
             batch = [
                 TimeseriesType(
                     target=torch.from_numpy(windows[i].context.copy())[None],
+                    past_covariates=None,
                     future_covariates=torch.from_numpy(
                         np.vstack([windows[i].past_covariates, windows[i].future_covariates]).T
                     ),
                 )
                 for i in index
             ]
-            paths = self.model.forecast(batch, prediction_length=horizon, output_type="numpy")
+            # The library compiles one layer, which needs Triton; that package has no Windows build.
+            with torch.compiler.set_stance("force_eager"):
+                paths = self.model.forecast(
+                    batch,
+                    prediction_length=horizon,
+                    output_type="numpy",
+                    batch_size=TIREX_BATCH,
+                )
             for i, path in zip(index, paths, strict=True):
                 out[i] = np.asarray(path[0, median_index], np.float32)
         return out
