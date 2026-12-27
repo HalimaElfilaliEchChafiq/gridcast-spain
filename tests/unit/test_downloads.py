@@ -7,6 +7,7 @@ import httpx
 import polars as pl
 import pytest
 import respx
+from structlog.testing import capture_logs
 
 from gridcast.data import pipeline
 from gridcast.data.store import Store
@@ -40,6 +41,23 @@ def test_archived_forecasts_keep_their_lead_time_and_are_cached(tmp_path) -> Non
     calls = route.call_count
     client.archived_forecast(city, date(2025, 1, 1), date(2025, 1, 3))
     assert route.call_count == calls
+
+
+@respx.mock
+def test_a_pause_at_the_hourly_limit_is_explained(tmp_path, monkeypatch) -> None:
+    waits: list[float] = []
+    monkeypatch.setattr(WeatherClient._get.retry, "sleep", waits.append)  # type: ignore[attr-defined]
+    refusals = [httpx.Response(429)]
+    respx.get(url__startswith="https://previous-runs").mock(
+        side_effect=lambda request: refusals.pop() if refusals else weather_answer(request)
+    )
+    with capture_logs() as logs:
+        WeatherClient(tmp_path, pause=0).archived_forecast(
+            CITIES["madrid"], date(2025, 1, 1), date(2025, 1, 2)
+        )
+    pauses = [entry for entry in logs if entry["event"] == "weather_waiting"]
+    assert [entry["reason"] for entry in pauses] == ["hourly limit of the free service reached"]
+    assert [entry["next_try_in_seconds"] for entry in pauses] == waits == [5]
 
 
 @respx.mock
