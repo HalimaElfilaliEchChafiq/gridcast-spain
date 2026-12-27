@@ -23,8 +23,9 @@ a pooled version, a version per system and the fine-tuned pretrained model.
 
 The two versions read different forecasts. The pooled one reads Chronos-2 as released; the one per
 system reads Chronos-2 tuned on Spanish demand. On the validation year the tuned input lowered the
-error of the average by 2 to 4 %, depending on the system. Giving it to both raised the error of the
-average again, by up to 1.2 %, because they then make the same mistakes.
+error of the average by 2 to 4 % for Spain, the peninsula, the Balearic Islands, the Canary Islands
+and La Palma, the five systems where nothing else changed. Giving it to both raised the error for
+Spain by 1.2 % and helped only three small ones, because the two versions then make the same mistakes.
 
 A feature like this is only honest if its training values contain the same kind of error as its live
 values:
