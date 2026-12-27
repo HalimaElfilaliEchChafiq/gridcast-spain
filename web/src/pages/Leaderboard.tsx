@@ -95,6 +95,7 @@ export function LeaderboardPage() {
 
   return (
     <article className="page">
+      <title>Leaderboard - GridCast Spain</title>
       <header className="page-head page-head-tools">
         <div>
           <h1>Leaderboard</h1>

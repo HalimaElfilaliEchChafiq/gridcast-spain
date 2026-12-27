@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import { addDays, changeOf, clock, energy, megawatts, percent, signed } from './format';
+import {
+  addDays,
+  changeOf,
+  clock,
+  dayOfYear,
+  isDay,
+  versusNormal,
+  energy,
+  megawatts,
+  percent,
+  signed,
+} from './format';
 
 describe('numbers', () => {
   it('keeps a decimal only for small systems', () => {
@@ -15,6 +26,10 @@ describe('numbers', () => {
     expect(energy(750_000)).toEqual({ value: '750', unit: 'GWh' });
     expect(energy(98)).toEqual({ value: '98', unit: 'MWh' });
   });
+  it('says when there is no seasonal normal', () => {
+    expect(versusNormal(null)).toBe('no normal yet');
+    expect(versusNormal(2)).toBe('+2.0%');
+  });
   it('shows a sign, except for zero', () => {
     expect(signed(-1.24, percent)).toBe('\u22121.2%');
     expect(signed(3, percent)).toBe('+3.0%');
@@ -23,6 +38,14 @@ describe('numbers', () => {
 });
 
 describe('dates', () => {
+  it('accepts only real days from the address', () => {
+    expect(isDay('2026-02-28')).toBe(true);
+    for (const text of ['2026-02-30', '2026-12-', 'abc', '']) expect(isDay(text)).toBe(false);
+  });
+  it('places a day in its year', () => {
+    expect(dayOfYear('2026-01-01')).toBe(1);
+    expect(dayOfYear('2024-12-31')).toBe(366);
+  });
   it('steps over the clock change and the end of the year', () => {
     expect(addDays('2026-03-28', 2)).toBe('2026-03-30');
     expect(addDays('2025-12-31', 1)).toBe('2026-01-01');

@@ -178,16 +178,21 @@ function Groups({ data }: { data: Backtest }) {
 export function BacktestPage() {
   const { zone, last, params, update } = useView();
   const model = params.get('model') ?? 'ensemble';
-  const period = params.get('period') ?? '365';
+  const asked = params.get('period');
+  const period = PERIODS.some((p) => p.value === asked) && asked ? asked : '365';
   const start = period === '365' || !last ? undefined : addDays(last, 1 - Number(period));
   const query = useBacktest(zone, model, start);
   const zones = useZones();
   const scores = useLeaderboard();
-  const models = (scores.data ?? []).filter((s) => s.zone === zone);
+  const models = (scores.data ?? []).filter(
+    // The operator's curve is a reference: it has no stored forecasts to replay.
+    (s) => s.zone === zone && s.model !== 'operator',
+  );
   const name = zones.data?.find((item) => item.key === zone)?.name ?? zone;
 
   return (
     <article className="page">
+      <title>{`Backtest, ${name} - GridCast Spain`}</title>
       <header className="page-head page-head-tools">
         <div>
           <h1>Backtest, {name}</h1>

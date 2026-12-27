@@ -16,6 +16,9 @@ export function Failure() {
       >
         Reload the page
       </button>
+      <p>
+        <a href={import.meta.env.BASE_URL}>Go to the overview</a>
+      </p>
     </main>
   );
 }

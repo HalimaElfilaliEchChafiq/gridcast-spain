@@ -1178,9 +1178,16 @@
             "title": "Energy"
           },
           "versus_normal": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Versus Normal",
-            "description": "Forecast energy against the seasonal normal, percent"
+            "description": "Forecast energy against the seasonal normal, percent; needs a year of history"
           },
           "latest_mape": {
             "anyOf": [

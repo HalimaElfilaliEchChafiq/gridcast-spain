@@ -55,6 +55,8 @@ test('the actual demand can be hidden and shown', async ({ page }) => {
   const toggle = page.getByRole('button', { name: 'Actual demand' });
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('a warmer day changes the scenario, and reset brings it back', async ({ page }) => {
@@ -68,6 +70,30 @@ test('a warmer day changes the scenario, and reset brings it back', async ({ pag
   await expect(page.locator('.figure-value').first()).not.toHaveText(/^0/);
   await page.getByRole('button', { name: 'Reset' }).click();
   await expect(page).not.toHaveURL(/warmer/);
+  await expect(page.locator('.figure-value').first()).toHaveText(/^0/);
+});
+
+test('the backtest answers for every model it offers', async ({ page }) => {
+  await page.goto(`/backtest?zone=${ZONE}`);
+  const picker = page.getByRole('combobox', { name: 'Model' });
+  await picker.click();
+  const names = await page.getByRole('option').allTextContents();
+  expect(names.length).toBeGreaterThan(2);
+  await page.keyboard.press('Escape');
+  for (const name of names) {
+    await picker.click();
+    await page.getByRole('option', { name, exact: true }).click();
+    await expect(picker).toHaveText(name);
+    await expect(page.getByText('Days replayed')).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  }
+});
+
+test('a broken address falls back to the newest day', async ({ page }) => {
+  await page.goto(`/forecast?zone=${ZONE}&day=2026-12-`);
+  await expect(page.getByRole('heading', { level: 1, name: ZONE_NAME })).toBeVisible();
+  await page.goto(`/backtest?zone=${ZONE}&period=x`);
+  await expect(page.getByRole('heading', { level: 1, name: /^Backtest/ })).toBeVisible();
 });
 
 test('the leaderboard sorts by any column', async ({ page }) => {

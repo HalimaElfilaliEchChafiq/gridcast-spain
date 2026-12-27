@@ -3,7 +3,7 @@ import { Fragment } from 'react';
 import { Figure } from '../components/Figure';
 import { Loaded, Skeleton } from '../components/States';
 import type { Quality } from '../lib/api';
-import { percent, shortDay } from '../lib/format';
+import { percent, dayOfYear, shortDay } from '../lib/format';
 import { useQuality, useZones } from '../lib/queries';
 import { useView } from '../lib/view';
 
@@ -40,10 +40,11 @@ function DayCalendar({ data }: { data: Quality }) {
               role="img"
               aria-label={`${year}: ${good} of ${days.length} days complete`}
             >
-              {days.map((d) => (
+              {days.map((d, i) => (
                 <i
                   key={d.day}
                   className={`is-${d.status}`}
+                  style={i === 0 ? { gridColumnStart: dayOfYear(d.day) } : undefined}
                   title={`${shortDay(d.day)}: ${d.hours} of ${d.expected} hours, ${STATUS[d.status as keyof typeof STATUS]}`}
                 />
               ))}
@@ -62,6 +63,7 @@ export function DataChecksPage() {
   const name = zones.data?.find((item) => item.key === zone)?.name ?? zone;
   return (
     <article className="page">
+      <title>{`Data checks, ${name} - GridCast Spain`}</title>
       <header className="page-head">
         <h1>Data checks, {name}</h1>
         <p>

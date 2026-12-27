@@ -243,6 +243,11 @@ main {
   text-align: end;
 }
 
+.board-note {
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-s);
+}
+
 /* Controls */
 .button,
 .icon-button {

@@ -2,7 +2,7 @@ import { geoConicConformal, geoMercator, geoPath, type GeoProjection } from 'd3-
 import { useNavigate } from 'react-router';
 
 import type { ZoneOverview } from '../lib/api';
-import { megawatts, percent, signed } from '../lib/format';
+import { megawatts, versusNormal } from '../lib/format';
 import { useView } from '../lib/view';
 import { DIVERGING_STEPS, needsLightText, versusNormalColour } from './scales';
 import shapes from './spain.json';
@@ -67,6 +67,10 @@ const LABELS: Record<string, { dx: number; dy: number; anchor: 'start' | 'middle
   melilla: { dx: 12, dy: 5, anchor: 'start' },
 };
 
+function regionColour(data: ZoneOverview | undefined): string {
+  return data?.versus_normal == null ? 'var(--sunken)' : versusNormalColour(data.versus_normal);
+}
+
 function Region({
   feature,
   projection,
@@ -83,14 +87,14 @@ function Region({
     <path
       d={path}
       className="map-region"
-      fill={data ? versusNormalColour(data.versus_normal) : 'var(--sunken)'}
+      fill={regionColour(data)}
       onClick={() => {
         onSelect(feature.properties.zone);
       }}
     >
       {data && (
         <title>
-          {`${data.name}: ${signed(data.versus_normal, percent)} against normal, peak ${megawatts(data.peak)} MW`}
+          {`${data.name}: ${versusNormal(data.versus_normal)} against normal, peak ${megawatts(data.peak)} MW`}
         </title>
       )}
     </path>
@@ -101,18 +105,21 @@ export function SpainMap({ zones }: { zones: ZoneOverview[] }) {
   const navigate = useNavigate();
   const { params } = useView();
   const byKey = new Map(zones.map((zone) => [zone.key, zone]));
+  const canary = byKey.get('canary');
+  const known = zones.some((zone) => zone.versus_normal !== null);
   const open = (zone: string) => {
     const next = new URLSearchParams(params);
     next.set('zone', zone);
     void navigate({ pathname: '/forecast', search: next.toString() });
   };
-  const summary = zones.map((z) => `${z.name} ${signed(z.versus_normal, percent)}`).join(', ');
+  const summary = zones.map((z) => `${z.name} ${versusNormal(z.versus_normal)}`).join(', ');
 
   const label = (zone: string, x: number, y: number) => {
     const data = byKey.get(zone);
     const place = LABELS[zone];
     if (!data || !place) return null;
-    const onDark = zone === 'peninsula' && needsLightText(data.versus_normal);
+    const onDark =
+      zone === 'peninsula' && data.versus_normal !== null && needsLightText(data.versus_normal);
     return (
       <text
         key={zone}
@@ -123,7 +130,7 @@ export function SpainMap({ zones }: { zones: ZoneOverview[] }) {
       >
         <tspan>{data.name}</tspan>
         <tspan x={x + place.dx} dy="1.25em" className="map-value">
-          {signed(data.versus_normal, percent)}
+          {data.versus_normal !== null && versusNormal(data.versus_normal)}
         </tspan>
       </text>
     );
@@ -160,7 +167,7 @@ export function SpainMap({ zones }: { zones: ZoneOverview[] }) {
                 cy={y}
                 r="7"
                 className="map-region"
-                fill={data ? versusNormalColour(data.versus_normal) : 'var(--sunken)'}
+                fill={regionColour(data)}
                 onClick={() => {
                   open(zone);
                 }}
@@ -173,7 +180,7 @@ export function SpainMap({ zones }: { zones: ZoneOverview[] }) {
         <text x={CANARY_BOX.x + 12} y={CANARY_BOX.y + 22} className="map-label">
           Canary Islands
           <tspan className="map-value" dx="8">
-            {signed(byKey.get('canary')?.versus_normal ?? 0, percent)}
+            {canary?.versus_normal != null && versusNormal(canary.versus_normal)}
           </tspan>
         </text>
         {islands.map((feature, i) => (
@@ -187,7 +194,11 @@ export function SpainMap({ zones }: { zones: ZoneOverview[] }) {
         ))}
       </svg>
       <figcaption>
-        <span>Forecast energy against the normal level for this time of the year</span>
+        <span>
+          {known
+            ? 'Forecast energy against the normal level for this time of the year'
+            : 'The normal level for this time of the year needs a year of history: use the full option'}
+        </span>
         <ul className="legend-steps">
           {DIVERGING_STEPS.map((step) => (
             <li key={step.name}>

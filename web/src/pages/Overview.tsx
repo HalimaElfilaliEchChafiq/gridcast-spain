@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { SpainMap } from '../charts/SpainMap';
 import { Figure } from '../components/Figure';
 import { Loaded, Skeleton } from '../components/States';
-import { energy, hour, longDay, megawatts, percent, shortDay, signed } from '../lib/format';
+import { energy, hour, longDay, megawatts, percent, shortDay, versusNormal } from '../lib/format';
 import { useOverview, useZones } from '../lib/queries';
 import { useView } from '../lib/view';
 
@@ -18,8 +18,8 @@ export function OverviewPage() {
         const score = scores.data?.find((zone) => zone.key === 'national');
         const total = national && energy(national.energy);
         const ranked = data.zones
-          .filter((zone) => zone.key !== 'national')
-          .sort((a, b) => Math.abs(b.versus_normal) - Math.abs(a.versus_normal))
+          .filter((zone) => zone.key !== 'national' && zone.versus_normal !== null)
+          .sort((a, b) => Math.abs(b.versus_normal ?? 0) - Math.abs(a.versus_normal ?? 0))
           .slice(0, 5);
         const link = (zone: string) => {
           const next = new URLSearchParams(params);
@@ -28,6 +28,7 @@ export function OverviewPage() {
         };
         return (
           <article className="page overview">
+            <title>GridCast Spain</title>
             <header className="page-head">
               <h1>{longDay(data.day)}</h1>
               <p>Forecast issued the day before at 10:00, Madrid time.</p>
@@ -48,7 +49,11 @@ export function OverviewPage() {
                       label="Energy over the day"
                       value={total.value}
                       unit={total.unit}
-                      detail={`${signed(national.versus_normal, percent)} against the seasonal normal`}
+                      detail={
+                        national.versus_normal === null
+                          ? undefined
+                          : `${versusNormal(national.versus_normal)} against the seasonal normal`
+                      }
                     />
                     <Figure
                       label="Latest error"
@@ -65,17 +70,19 @@ export function OverviewPage() {
                   </dl>
                 </section>
               )}
-              <section>
-                <h2>Furthest from normal</h2>
-                <ul className="rank">
-                  {ranked.map((zone) => (
-                    <li key={zone.key}>
-                      <Link to={link(zone.key)}>{zone.name}</Link>
-                      <span>{signed(zone.versus_normal, percent)}</span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
+              {ranked.length > 0 && (
+                <section>
+                  <h2>Furthest from normal</h2>
+                  <ul className="rank">
+                    {ranked.map((zone) => (
+                      <li key={zone.key}>
+                        <Link to={link(zone.key)}>{zone.name}</Link>
+                        <span>{versusNormal(zone.versus_normal)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
             </aside>
           </article>
         );

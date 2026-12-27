@@ -68,6 +68,44 @@ function ForecastChart({ day, previous }: { day: DayForecast; previous?: DayFore
   );
 }
 
+function operatorError(data: DayForecast): string {
+  if (data.operator_mape !== null) return percent(data.operator_mape, 2);
+  return data.hours.some((point) => point.operator !== null) ? 'Pending' : 'None';
+}
+
+/** The chart is a drawing; these are the same hours for a screen reader. */
+function HoursTable({ data }: { data: DayForecast }) {
+  return (
+    <div className="visually-hidden">
+      <table>
+        <caption>Hourly demand in megawatts, {longDay(data.day)}</caption>
+        <thead>
+          <tr>
+            {['Hour', 'Forecast', '80% range', 'Actual', 'Grid operator'].map((head) => (
+              <th key={head} scope="col">
+                {head}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {data.hours.map((point) => (
+            <tr key={point.ts}>
+              <th scope="row">{hour(point.hour)}</th>
+              <td>{megawatts(point.q50)}</td>
+              <td>
+                {megawatts(point.q10)} to {megawatts(point.q90)}
+              </td>
+              <td>{point.actual === null ? 'not known' : megawatts(point.actual)}</td>
+              <td>{point.operator === null ? 'none' : megawatts(point.operator)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function ForecastPage() {
   const { zone, day, first } = useView();
   const query = useForecast(zone, day);
@@ -83,6 +121,7 @@ export function ForecastPage() {
         const peak = data.hours.find((point) => point.hour === data.peak_hour);
         return (
           <article className="page">
+            <title>{`Forecast, ${info?.name ?? zone} - GridCast Spain`}</title>
             <header className="page-head">
               <h1>{info?.name ?? zone}</h1>
               <p>
@@ -124,7 +163,7 @@ export function ForecastPage() {
               />
               <Figure
                 label="Grid operator"
-                value={data.operator_mape === null ? 'None' : percent(data.operator_mape, 2)}
+                value={operatorError(data)}
                 detail="error, revised during the day"
               />
               <Figure
@@ -135,8 +174,13 @@ export function ForecastPage() {
             </dl>
             <ForecastChart
               day={data}
-              previous={previous.data?.day === before ? previous.data : undefined}
+              previous={
+                previous.data?.zone === data.zone && previous.data.day === addDays(data.day, -1)
+                  ? previous.data
+                  : undefined
+              }
             />
+            <HoursTable data={data} />
           </article>
         );
       }}

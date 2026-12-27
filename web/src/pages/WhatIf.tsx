@@ -1,6 +1,6 @@
 import * as Slider from '@radix-ui/react-slider';
 import * as Switch from '@radix-ui/react-switch';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { RotateCcw } from 'lucide-react';
 import { useMemo } from 'react';
 
@@ -9,9 +9,9 @@ import { scenarioOption } from '../charts/scenarioOption';
 import { Figure } from '../components/Figure';
 import { Loaded, Skeleton } from '../components/States';
 import { useCompact } from '../lib/compact';
-import { api, isStatic, type Scenario } from '../lib/api';
+import { api, type Scenario } from '../lib/api';
 import { changeOf, longDay, megawatts, percent, signed } from '../lib/format';
-import { useForecast, useZones } from '../lib/queries';
+import { sameZone, useForecast, useZones } from '../lib/queries';
 import { useView } from '../lib/view';
 
 const LIMIT = 8;
@@ -43,26 +43,13 @@ export function WhatIfPage() {
     queryKey: ['scenario', zone, day, change, holiday],
     queryFn: ({ signal }) =>
       api.scenario({ zone, day: day ?? '', temperature_change: change, holiday }, signal),
-    enabled: day !== undefined && !isStatic,
-    placeholderData: keepPreviousData,
+    enabled: day !== undefined,
+    placeholderData: sameZone(zone),
   });
-
-  if (isStatic) {
-    return (
-      <article className="page">
-        <header className="page-head">
-          <h1>What if</h1>
-          <p>
-            Scenarios are computed on request, so they need the full stack. Start it with
-            &quot;docker compose up&quot; and open this page there.
-          </p>
-        </header>
-      </article>
-    );
-  }
 
   return (
     <article className="page">
+      <title>{`What if, ${name} - GridCast Spain`}</title>
       <header className="page-head">
         <h1>What if, {name}</h1>
         <p>{day && longDay(day)}</p>

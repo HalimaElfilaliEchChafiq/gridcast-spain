@@ -542,9 +542,9 @@ export interface components {
             energy: number;
             /**
              * Versus Normal
-             * @description Forecast energy against the seasonal normal, percent
+             * @description Forecast energy against the seasonal normal, percent; needs a year of history
              */
-            versus_normal: number;
+            versus_normal: number | null;
             /**
              * Latest Mape
              * @description Error of the newest day with complete demand

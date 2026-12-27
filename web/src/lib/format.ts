@@ -36,6 +36,11 @@ export function decimal(value: number): string {
   return twoDigits.format(value);
 }
 
+/** Forecast energy against the seasonal normal; without a year of history there is none. */
+export function versusNormal(value: number | null | undefined): string {
+  return value === null || value === undefined ? 'no normal yet' : signed(value, percent);
+}
+
 /** Signed value with a real minus sign, so columns line up. */
 export function signed(value: number, format: (value: number) => string): string {
   const text = format(Math.abs(value));
@@ -49,6 +54,18 @@ export function hour(value: number): string {
 
 function utcNoon(day: string): Date {
   return new Date(`${day}T12:00:00Z`);
+}
+
+/** Tell whether text is a real calendar day such as 2026-02-28. */
+export function isDay(text: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  const date = utcNoon(text);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text);
+}
+
+/** Position of a day in its year, from 1. */
+export function dayOfYear(day: string): number {
+  return (utcNoon(day).getTime() - utcNoon(`${day.slice(0, 4)}-01-01`).getTime()) / 86_400_000 + 1;
 }
 
 export function longDay(day: string): string {

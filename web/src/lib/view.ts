@@ -1,5 +1,6 @@
 import { useSearchParams } from 'react-router';
 
+import { isDay } from './format';
 import { useOverview } from './queries';
 
 export const DEFAULT_ZONE = 'peninsula';
@@ -9,7 +10,8 @@ export function useView() {
   const [params, setParams] = useSearchParams();
   const latest = useOverview();
   const zone = params.get('zone') ?? DEFAULT_ZONE;
-  const day = params.get('day') ?? latest.data?.last_day;
+  const asked = params.get('day');
+  const day = asked && isDay(asked) ? asked : latest.data?.last_day;
 
   const update = (changes: Record<string, string | null>) => {
     setParams(

@@ -1,4 +1,4 @@
-import { NavLink, useLocation } from 'react-router';
+import { Link, useLocation } from 'react-router';
 
 import { megawatts, percent } from '../lib/format';
 import { useOverview } from '../lib/queries';
@@ -29,6 +29,12 @@ export function SystemsBoard() {
         <span>System</span>
         <span>Peak, MW</span>
       </div>
+      {overview.error && !overview.data && (
+        <div className="board-note">
+          <p>{overview.error.message}</p>
+          <Link to={{ pathname: target, search: `zone=${zone}` }}>Show the newest day</Link>
+        </div>
+      )}
       {overview.data ? (
         <ul>
           {overview.data.zones.map((item) => {
@@ -37,7 +43,7 @@ export function SystemsBoard() {
             const active = pathname !== '/' && pathname !== '/leaderboard' && item.key === zone;
             return (
               <li key={item.key}>
-                <NavLink
+                <Link
                   to={{ pathname: target, search: next.toString() }}
                   className={`board-row${active ? ' is-active' : ''}${ISLANDS.has(item.key) ? ' is-nested' : ''}`}
                   aria-current={active ? 'true' : undefined}
@@ -52,12 +58,13 @@ export function SystemsBoard() {
                   </span>
                   <Sparkline values={item.shape} />
                   <span className="board-peak">{megawatts(item.peak)}</span>
-                </NavLink>
+                </Link>
               </li>
             );
           })}
         </ul>
       ) : (
+        !overview.error &&
         Array.from({ length: 12 }, (_, i) => <Skeleton key={i} className="skeleton-row" />)
       )}
     </nav>
