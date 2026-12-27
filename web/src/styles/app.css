@@ -145,6 +145,12 @@ button:disabled {
 main {
   min-inline-size: 0;
 }
+.sources {
+  max-inline-size: 1560px;
+  padding: 0 var(--space-6) var(--space-5);
+  color: var(--ink-3);
+  font-size: var(--text-s);
+}
 .loaded {
   display: grid;
   gap: var(--space-5);
@@ -1323,6 +1329,9 @@ button.legend-item:disabled {
   }
   .page {
     padding: var(--space-4);
+  }
+  .sources {
+    padding: 0 var(--space-4) var(--space-4);
   }
   .page-head-tools,
   .columns,

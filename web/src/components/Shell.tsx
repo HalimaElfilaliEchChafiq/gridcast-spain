@@ -6,6 +6,7 @@ import { useView } from '../lib/view';
 import { CommandPalette } from './CommandPalette';
 import { DayStepper } from './DayStepper';
 import { PAGES } from './pages';
+import { Sources } from './Sources';
 import { SystemsBoard } from './SystemsBoard';
 
 const DAILY_PAGES = ['/', '/forecast', '/what-if'];
@@ -46,6 +47,7 @@ export function Shell() {
       <SystemsBoard />
       <main id="main" tabIndex={-1}>
         <Outlet />
+        <Sources />
       </main>
     </div>
   );
