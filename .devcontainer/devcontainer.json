@@ -4,7 +4,7 @@
   "features": {
     "ghcr.io/devcontainers/features/node:1": { "version": "24" }
   },
-  "forwardPorts": [8410, 5173],
+  "forwardPorts": [8410, 5184],
   "postCreateCommand": "pip install uv==0.13.7 && uv sync && npm install --global pnpm@11.13.1 && cd web && pnpm install",
   "customizations": {
     "vscode": {

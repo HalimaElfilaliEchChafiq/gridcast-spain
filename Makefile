@@ -2,7 +2,7 @@
 LAST_DAY ?= 2026-12-25
 PORT ?= 8410
 
-.PHONY: setup setup-train test bench reproduce
+.PHONY: setup setup-train test bench reproduce reproduce-cpu
 
 setup:
 	uv sync --frozen
@@ -29,6 +29,14 @@ reproduce:
 	uv run gridcast data
 	.venv-train/bin/python -m gridcast.cli train --last-day $(LAST_DAY)
 	.venv-train/bin/python -m gridcast.cli compare --last-day $(LAST_DAY)
+	uv run gridcast backtest --last-day $(LAST_DAY)
+	uv run gridcast scores --metric mape
+	uv run gridcast scores --metric mase
+	uv run gridcast week-ahead --last-day $(LAST_DAY)
+
+# Without a graphics card: leaves out the neural and pretrained models.
+reproduce-cpu:
+	uv run gridcast data
 	uv run gridcast backtest --last-day $(LAST_DAY)
 	uv run gridcast scores --metric mape
 	uv run gridcast scores --metric mase

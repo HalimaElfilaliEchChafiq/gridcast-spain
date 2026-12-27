@@ -21,7 +21,7 @@ Watch the three-minute video on the
 
 Supply must match demand on a power grid at every moment, so a planner needs tomorrow's demand today
 and needs to know how sure the number is. GridCast Spain forecasts it at 10:00 every morning for
-twelve series: Spain, the peninsula, the Balearic Islands, the Canary Islands and seven of their
+twelve series: Spain, the peninsula, the Balearic Islands, the Canary Islands and six of their
 systems, Ceuta and Melilla. It then checks itself: every number on this page comes from replaying a
 whole year, one day at a time, with only the data that existed on each morning.
 
@@ -146,8 +146,8 @@ open <https://demanda.ree.es> and <https://open-meteo.com>; some company network
 |---|---|---|
 | [Red Eléctrica de España](https://www.ree.es/en) | demand every five minutes, and the operator's own forecast | [legal notice](https://www.ree.es/en/legal-notice); reuse with attribution |
 | [Open-Meteo](https://open-meteo.com) | weather forecasts as issued, and reanalysis | [CC BY 4.0](https://open-meteo.com/en/licence); free for non-commercial use |
-| [`holidays`](https://github.com/vacanza/holidays) | national and regional public holidays | MIT |
-| [Natural Earth](https://www.naturalearthdata.com) | map outlines | public domain |
+| [`holidays`](https://pypi.org/project/holidays/) | national and regional public holidays | MIT |
+| [Instituto Geográfico Nacional](https://www.ign.es) | map outlines, through [`es-atlas`](https://www.npmjs.com/package/es-atlas) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
 This project is independent and has no link with Red Eléctrica.
 
@@ -207,7 +207,8 @@ Open <http://127.0.0.1:8410>. `uv run gridcast --help` lists every command.
 | `Cannot connect to the Docker daemon` | Start Docker Desktop and wait until the engine is running. |
 | Docker Desktop asks for WSL 2 | Run `wsl --install` in PowerShell as administrator, then restart Windows. |
 | The build or the backtest is killed | Give Docker at least 8 GB: Docker Desktop, Settings, Resources. With WSL 2, set `memory=8GB` in `.wslconfig`. |
-| The dashboard says that no forecast is published | The sample is still working. Follow it with `docker compose logs -f sample`. |
+| The page does not open during the first start | The application starts after the sample. Follow it with `docker compose logs -f sample`. |
+| `sample` stops with an error | Usually a download failed. Run `docker compose up` again; it continues where it stopped. |
 | The download is slow | The sources limit the number of requests. Leave it running, or stop it and continue later. |
 | An antivirus blocks the native setup | Use the Docker path, or allow the project folder. |
 | `libomp.dylib` is missing on macOS | Run `brew install libomp`. |
@@ -215,7 +216,7 @@ Open <http://127.0.0.1:8410>. `uv run gridcast --help` lists every command.
 ## Testing and quality
 
 ```
-powershell -File scripts/test.ps1     # Windows
+powershell -ExecutionPolicy Bypass -File scripts/test.ps1     # Windows
 make test                             # macOS or Linux
 ```
 

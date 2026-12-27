@@ -1,4 +1,4 @@
-# Runs every check that the CI runs, except the container job.
+# Runs the checks of the CI, without audits of dependencies, links, stories and containers.
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path $PSScriptRoot)
 $steps = @(

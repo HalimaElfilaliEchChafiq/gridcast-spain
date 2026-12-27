@@ -6,7 +6,7 @@
 
 A grid planner needs the demand of the next day before the day-ahead market closes at noon. GridCast
 Spain answers at 10:05 every morning for twelve series: Spain, the peninsula, the Balearic Islands,
-the Canary Islands as a whole, seven of their systems, Ceuta and Melilla.
+the Canary Islands as a whole, their six separate systems, Ceuta and Melilla.
 
 Three public sources feed it. None of them needs an account.
 
