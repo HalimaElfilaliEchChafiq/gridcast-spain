@@ -5,7 +5,9 @@ relative to the recent level of the same weekday and hour. One model can then sh
 learns about weather and holidays between zones.
 """
 
+import os
 from collections.abc import Callable, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any, Protocol, Self
@@ -94,6 +96,7 @@ GBM_PARAMETERS: Mapping[str, Any] = {
     "seed": 7,
 }
 NOISY_LAGS = ("lag_364d", "lag_3d", "lag_8d", "lag_14d", "lag_21d", "lag_28d", "lag_35d")
+THREADS = 4
 CATEGORICAL = ("zone", "weekday", "month")
 
 
@@ -104,7 +107,7 @@ class GradientBoosting:
     parameters: Mapping[str, Any] = field(default_factory=lambda: GBM_PARAMETERS)
     rounds: int = 2500
     half_life_days: float | None = None
-    threads: int = 4
+    threads: int = THREADS
     drop: tuple[str, ...] = field(default_factory=lambda: NOISY_LAGS)
     booster: lgb.Booster | None = None
 
@@ -177,9 +180,15 @@ class PerZone:
         return f"PerZone({self.make()!r})"
 
     def fit(self, train: pl.DataFrame) -> Self:
-        """Train one model per zone."""
-        for (zone,), part in train.group_by("zone"):
-            self.fitted[str(zone)] = self.make().fit(part)
+        """Train one model per zone, several zones at a time.
+
+        Each model uses few threads, and the libraries release the interpreter while they train.
+        """
+        parts = {str(zone): part for (zone,), part in train.group_by("zone")}
+        workers = max(1, (os.cpu_count() or 1) // THREADS)
+        with ThreadPoolExecutor(workers) as pool:
+            models = pool.map(lambda part: self.make().fit(part), parts.values())
+            self.fitted = dict(zip(parts, models, strict=True))
         return self
 
     def predict(self, rows: pl.DataFrame) -> Array:
