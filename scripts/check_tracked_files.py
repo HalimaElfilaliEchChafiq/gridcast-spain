@@ -5,8 +5,12 @@ import subprocess
 import sys
 from pathlib import Path
 
+# Folders with a leading dot hold local tools and notes; only these three belong to the project.
+SHARED_FOLDERS = r"\.(?:devcontainer|github|storybook)/"
 FORBIDDEN = re.compile(
-    r"(^|/)(\.env$|\.env\.(?!example$)|node_modules/|\.venv/)"
+    rf"(^|/)(?!{SHARED_FOLDERS})\.[^/]+/"
+    r"|(^|/)(\.env$|\.env\.(?!example$)|node_modules/)"
+    r"|^(?!README|CHANGELOG|CONTRIBUTING)[^/]+\.md$"
     r"|^(data|models|artifacts)/"
     r"|\.(mp4|webm|gif|wav|mp3|vtt|pt|ckpt|safetensors|onnx|duckdb|log|zip)$"
 )
