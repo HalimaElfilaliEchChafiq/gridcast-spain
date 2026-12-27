@@ -16,6 +16,18 @@ from gridcast.models.tabular import (
 )
 
 LINEAR_START_PARAMETERS: Mapping[str, Any] = {**GBM_PARAMETERS, "num_leaves": 15}
+# Found with Optuna on the validation year, for one model per zone that also reads a pretrained one.
+TUNED_ROUNDS = 2400
+TUNED_PARAMETERS: Mapping[str, Any] = {
+    **GBM_PARAMETERS,
+    "num_leaves": 39,
+    "learning_rate": 0.0186,
+    "min_data_in_leaf": 74,
+    "feature_fraction": 0.94,
+    "bagging_fraction": 0.48,
+    "bagging_freq": 1,
+    "lambda_l2": 5.3,
+}
 
 
 MIN_YEARS = 3

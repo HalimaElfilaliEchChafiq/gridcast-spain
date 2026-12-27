@@ -16,7 +16,12 @@ from gridcast.features.build import TARGET
 from gridcast.models.baselines import BASELINES, seasonal_naive
 from gridcast.models.correction import correct_recent_error
 from gridcast.models.ensemble import rolling_ensemble
-from gridcast.models.hybrid import LinearStart, with_pretrained
+from gridcast.models.hybrid import (
+    TUNED_PARAMETERS,
+    TUNED_ROUNDS,
+    LinearStart,
+    with_pretrained,
+)
 from gridcast.models.intervals import add_intervals
 from gridcast.models.linear import SplineRidge
 from gridcast.models.tabular import (
@@ -37,7 +42,7 @@ class TabularPlan:
     """How to build a tabular model and how many days one fit serves."""
 
     make: Callable[[], TabularModel]
-    refit_days: int = 7
+    refit_days: int = 14
 
 
 POOLED_ROUNDS = 2500
@@ -46,12 +51,14 @@ PRETRAINED_SOURCE = "chronos2"
 TABULAR: Mapping[str, TabularPlan] = {
     "ridge": TabularPlan(SplineRidge),
     "random_forest": TabularPlan(random_forest, 28),
-    "lightgbm": TabularPlan(GradientBoosting, 14),
-    "lightgbm_zone": TabularPlan(lambda: PerZone(GradientBoosting), 14),
+    "lightgbm": TabularPlan(GradientBoosting),
+    "lightgbm_zone": TabularPlan(lambda: PerZone(GradientBoosting)),
     "catboost": TabularPlan(CatBoost, 28),
-    "linear_trees": TabularPlan(lambda: PerZone(LinearStart), 14),
-    "hybrid": TabularPlan(lambda: LinearStart(rounds=POOLED_ROUNDS), 14),
-    "hybrid_zone": TabularPlan(lambda: PerZone(LinearStart), 14),
+    "linear_trees": TabularPlan(lambda: PerZone(LinearStart)),
+    "hybrid": TabularPlan(lambda: LinearStart(rounds=POOLED_ROUNDS)),
+    "hybrid_zone": TabularPlan(
+        lambda: PerZone(lambda: LinearStart(TUNED_PARAMETERS, TUNED_ROUNDS))
+    ),
 }
 
 
