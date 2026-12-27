@@ -19,5 +19,6 @@ it('cuts one extreme day instead of flattening all the others', () => {
   expect(high).toBe(9);
   expect(high / step).toBeLessThanOrEqual(5);
   expect(barScale([...usual, 7]).high).toBe(7);
+  expect(barScale([...usual, 12]).high).toBe(12);
   expect(barScale([0]).high).toBe(1);
 });

@@ -31,15 +31,19 @@ export function needsLightText(value: number): boolean {
 const STEPS = [0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500];
 const MAX_LINES = 5;
 const ROOM = 1.5;
+const DWARFS = 2;
 
 /**
  * Scale of a bar chart that one extreme value must not flatten: bars above `high` are cut off.
- * The limit leaves room above the 99th percentile, so ordinary peaks are never cut.
+ * Only a value of more than twice the limit is cut, and the limit leaves room above the 99th
+ * percentile, so ordinary peaks are never cut.
  */
 export function barScale(values: number[]): { high: number; step: number } {
   const sorted = [...values].sort((a, b) => a - b);
   const usual = sorted[Math.floor((sorted.length - 1) * 0.99)] ?? 1;
-  const high = Math.min(sorted.at(-1) ?? 1, usual * ROOM) || 1;
+  const highest = sorted.at(-1) ?? 1;
+  const limit = usual * ROOM;
+  const high = (highest > limit * DWARFS ? limit : highest) || 1;
   return { high, step: STEPS.find((step) => high / step <= MAX_LINES) ?? high };
 }
 

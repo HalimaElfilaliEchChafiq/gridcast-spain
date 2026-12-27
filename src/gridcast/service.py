@@ -58,6 +58,7 @@ SAMPLE_MEMBERS = ("ridge", "lightgbm")
 SAMPLE_DAYS = 100
 SAMPLE_BACKTEST_DAYS = 50
 SAMPLE_EVALUATION_DAYS = 21
+NAME_WIDTH = 8
 
 
 @dataclass(frozen=True, slots=True)
@@ -233,17 +234,31 @@ def _forecast_and_publish(settings: Settings, scope: Scope, last_day: date | Non
     log.info("published", first=str(shown.start), last=str(last), members=list(members))
 
 
+def _text(value: object) -> str:
+    if value is None:
+        return "-"
+    return f"{value:.2f}" if isinstance(value, float) else str(value)
+
+
 def _printed(table: pl.DataFrame) -> str:
-    with pl.Config(tbl_rows=-1, tbl_cols=-1, float_precision=2, tbl_hide_dataframe_shape=True):
-        return str(table)
+    """Return the table as lines of text, names on the left and numbers on the right."""
+    rows = [table.columns, *([_text(v) for v in row] for row in table.rows())]
+    widths = [max(map(len, column)) for column in zip(*rows, strict=True)]
+    return "\n".join(
+        "  ".join([row[0].ljust(widths[0]), *map(str.rjust, row[1:], widths[1:])]) for row in rows
+    )
 
 
 def score_matrix(settings: Settings, metric: str) -> str:
-    """Return the published scores as text: one row per model, one column per system."""
+    """Return the published scores as text: one row per model, one column per system.
+
+    Long names of systems are cut, so that a row fits on one line of a wide terminal.
+    """
     table = pl.read_parquet(settings.data_dir / "app" / "scores.parquet")
     order = [zone for zone in ZONES if zone in set(table["zone"])]
     wide = table.pivot("zone", index="label", values=metric).select("label", *order)
-    return _printed(wide.sort(order[0], nulls_last=True))
+    short = {zone: zone[:NAME_WIDTH] for zone in order}
+    return _printed(wide.sort(order[0], nulls_last=True).rename(short))
 
 
 def week_ahead_scores(settings: Settings, last_day: date) -> str:
