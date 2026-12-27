@@ -16,6 +16,8 @@ export type Quality = Schemas['Quality'];
 /** The hosted demo has no server: every answer is a file written by `gridcast export`. */
 export const isStatic = import.meta.env.VITE_STATIC === 'true';
 
+const NOT_FOUND = 404;
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -35,10 +37,18 @@ async function read<T>(path: string, init?: RequestInit): Promise<T> {
   }
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as { detail?: unknown } | null;
-    const detail = typeof body?.detail === 'string' ? body.detail : response.statusText;
+    const detail =
+      typeof body?.detail === 'string'
+        ? body.detail
+        : `The service answered with error ${response.status}.`;
     throw new ApiError(detail, response.status);
   }
-  return (await response.json()) as T;
+  try {
+    return (await response.json()) as T;
+  } catch {
+    // Some file hosts answer a missing file with the start page.
+    throw new ApiError('This answer is not available.', NOT_FOUND);
+  }
 }
 
 function url(path: string, file: string): string {
@@ -54,10 +64,9 @@ export const api = {
   forecast: (zone: string, day: string) =>
     read<DayForecast>(url(`forecast/${zone}?day=${day}`, `forecast/${zone}/${day}`)),
   leaderboard: () => read<ModelScore[]>(url('leaderboard', 'leaderboard')),
-  backtest: (zone: string, model: string, start?: string, end?: string) => {
+  backtest: (zone: string, model: string, start?: string) => {
     const query = new URLSearchParams({ model });
     if (start) query.set('start', start);
-    if (end) query.set('end', end);
     return read<Backtest>(url(`backtest/${zone}?${query.toString()}`, `backtest/${zone}/${model}`));
   },
   quality: (zone: string) => read<Quality>(url(`quality/${zone}`, `quality/${zone}`)),

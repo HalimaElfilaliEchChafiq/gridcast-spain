@@ -88,7 +88,7 @@ export function DataChecksPage() {
         {(data) => {
           const count = (status: string) => data.days.filter((d) => d.status === status).length;
           const changes = (hours: number) => data.days.filter((d) => d.expected === hours).length;
-          const missing = data.days.filter((d) => d.status === 'incomplete');
+          const missing = data.days.filter((d) => d.hours !== d.expected);
           return (
             <>
               <dl className="figures">

@@ -12,7 +12,11 @@ export interface Layers {
 interface Row {
   label: string;
   dayLabel: string;
+  /** The second 02:00 of the day on which the clocks go back. */
+  repeated?: boolean;
   known: number | null;
+  /** The measurement exists, or should exist, when the forecast is issued. */
+  past: boolean;
   point: HourPoint | null;
 }
 
@@ -33,12 +37,15 @@ function buildRows(day: DayForecast, previous: DayForecast | undefined): Row[] {
     label: clock(point.ts, day.timezone),
     dayLabel: weekday(addDays(day.day, -1)),
     known: new Date(point.ts).getTime() < issued ? point.actual : null,
+    past: new Date(point.ts).getTime() < issued,
     point: null,
   }));
-  const target = day.hours.map((point) => ({
+  const target = day.hours.map((point, i) => ({
     label: clock(point.ts, day.timezone),
     dayLabel: weekday(day.day),
+    repeated: day.hours[i - 1]?.hour === point.hour,
     known: null,
+    past: false,
     point,
   }));
   return [...before, ...target];
@@ -47,10 +54,10 @@ function buildRows(day: DayForecast, previous: DayForecast | undefined): Row[] {
 function tooltip(row: Row, layers: Layers): string {
   const line = (name: string, value: string) =>
     `<div class="tip-row"><span>${name}</span><b>${value}</b></div>`;
-  const head = `<div class="tip-head">${escape(row.dayLabel)}, ${escape(row.label)}</div>`;
+  const head = `<div class="tip-head">${escape(row.dayLabel)}, ${escape(row.label)}${row.repeated ? ', second time' : ''}</div>`;
   if (!row.point) {
     return row.known === null
-      ? `${head}<div class="tip-note">Not known when the forecast was issued</div>`
+      ? `${head}<div class="tip-note">${row.past ? 'Missing at the source' : 'Not known when the forecast was issued'}</div>`
       : head + line('Demand', `${megawatts(row.known)} MW`);
   }
   const p = row.point;

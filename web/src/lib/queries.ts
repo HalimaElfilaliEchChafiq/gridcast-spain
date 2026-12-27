@@ -13,7 +13,12 @@ export const useZones = () => useQuery({ queryKey: ['zones'], queryFn: api.zones
 export const useOverview = (day?: string) =>
   useQuery({
     queryKey: ['overview', day ?? 'latest'],
-    queryFn: () => api.overview(day),
+    queryFn: async ({ client }) => {
+      const answer = await api.overview(day);
+      // The newest day is asked for by date right after; it is the same answer.
+      if (!day) client.setQueryData(['overview', answer.day], answer);
+      return answer;
+    },
     placeholderData: keepPreviousData,
   });
 
@@ -28,10 +33,16 @@ export const useForecast = (zone: string, day: string | undefined) =>
 export const useLeaderboard = () =>
   useQuery({ queryKey: ['leaderboard'], queryFn: api.leaderboard });
 
-export const useBacktest = (zone: string, model: string, start?: string, end?: string) =>
+export const useBacktest = (
+  zone: string,
+  model: string,
+  start: string | undefined,
+  ready: boolean,
+) =>
   useQuery({
-    queryKey: ['backtest', zone, model, start, end],
-    queryFn: () => api.backtest(zone, model, start, end),
+    queryKey: ['backtest', zone, model, start],
+    queryFn: () => api.backtest(zone, model, start),
+    enabled: ready,
     placeholderData: sameZone(zone),
   });
 

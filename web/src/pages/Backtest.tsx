@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 
-import { heatStep, HEAT_STEPS } from '../charts/scales';
+import { barScale, heatStep, HEAT_STEPS } from '../charts/scales';
 import { Figure } from '../components/Figure';
 import { Picker } from '../components/Picker';
 import { Loaded, Skeleton } from '../components/States';
@@ -31,13 +31,13 @@ function HeatMap({ data }: { data: Backtest }) {
   const low = Math.min(...values);
   const high = Math.max(...values);
   const worst = data.heatmap.reduce((a, b) => (b.mape > a.mape ? b : a));
-  const [focus, setFocus] = useState(worst);
+  const [hovered, setHovered] = useState<Backtest['heatmap'][number] | null>(null);
   const block = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    reveal(block.current, '.is-focus');
-  }, []);
-  const cell =
-    data.heatmap.find((c) => c.weekday === focus.weekday && c.hour === focus.hour) ?? worst;
+    reveal(block.current, '.is-worst');
+  }, [data]);
+  // A cell of an older answer no longer exists: the readout returns to the hardest hour.
+  const cell = data.heatmap.find((c) => c === hovered) ?? worst;
   return (
     <section className="heat-block">
       <div className="section-head">
@@ -80,9 +80,9 @@ function HeatMap({ data }: { data: Backtest }) {
                   return (
                     <td
                       key={h}
-                      className={`heat-cell heat-${step}${item === cell ? ' is-focus' : ''}`}
+                      className={`heat-cell heat-${step}${item === cell ? ' is-focus' : ''}${item === worst ? ' is-worst' : ''}`}
                       onMouseEnter={() => {
-                        setFocus(item);
+                        setHovered(item);
                       }}
                     >
                       {item.mape.toFixed(1)}
@@ -120,13 +120,16 @@ function Gridlines({ high, step }: { high: number; step: number }) {
   ));
 }
 
-function barClass(day: Backtest['days'][number], worst: Backtest['days'][number]) {
-  if (day === worst) return 'is-worst';
-  return day.holiday ? 'is-holiday' : undefined;
+type Day = Backtest['days'][number];
+
+function barClass(day: Day, worst: Day, high: number) {
+  const kind = day.holiday ? 'is-holiday' : '';
+  return `${day === worst ? 'is-worst' : kind}${day.mape > high ? ' is-cut' : ''}`;
 }
 
 function ErrorTimeline({ data }: { data: Backtest }) {
-  const high = Math.max(...data.days.map((d) => d.mape));
+  const { high, step } = barScale(data.days.map((d) => d.mape));
+  const cut = data.days.filter((d) => d.mape > high).length;
   const worst = data.days.reduce((a, b) => (b.mape > a.mape ? b : a));
   return (
     <section>
@@ -136,6 +139,11 @@ function ErrorTimeline({ data }: { data: Backtest }) {
           <span className="holiday-key">
             <i /> public holiday
           </span>
+          {cut > 0 && (
+            <span className="holiday-key">
+              <i className="is-cut" /> above {percent(high)}, cut off
+            </span>
+          )}
           Worst: {shortDay(worst.day)}, <b>{percent(worst.mape, 2)}</b>
           {(worst.event ?? worst.holiday) &&
             `, ${(worst.event ?? worst.holiday ?? '').toLowerCase()}`}
@@ -146,12 +154,12 @@ function ErrorTimeline({ data }: { data: Backtest }) {
         role="img"
         aria-label={`Daily error from ${shortDay(data.start)} to ${shortDay(data.end)}, worst ${percent(worst.mape, 2)} on ${shortDay(worst.day)}`}
       >
-        <Gridlines high={high} step={2} />
+        <Gridlines high={high} step={step} />
         {data.days.map((d) => (
           <i
             key={d.day}
-            className={barClass(d, worst)}
-            style={{ '--size': d.mape / high } as CSSProperties}
+            className={barClass(d, worst, high)}
+            style={{ '--size': Math.min(1, d.mape / high) } as CSSProperties}
             title={[`${shortDay(d.day)}: ${percent(d.mape, 2)}`, d.holiday, d.event]
               .filter(Boolean)
               .join(', ')}
@@ -175,6 +183,12 @@ function ErrorTimeline({ data }: { data: Backtest }) {
   );
 }
 
+/** The first and the last bin also hold everything beyond them. */
+function binName(centre: number, index: number, bins: number): string {
+  if (index === 0) return '10% or more too low';
+  return index === bins - 1 ? '10% or more too high' : signed(centre, percent);
+}
+
 function Residuals({ data }: { data: Backtest }) {
   const high = Math.max(...data.residuals.map((bin) => bin.share));
   return (
@@ -191,18 +205,18 @@ function Residuals({ data }: { data: Backtest }) {
         aria-label={`Distribution of hourly errors, average ${signed(data.bias, (v) => percent(v, 2))}`}
       >
         <Gridlines high={high} step={5} />
-        {data.residuals.map((bin) => (
+        {data.residuals.map((bin, i) => (
           <i
             key={bin.centre}
             style={{ '--size': bin.share / high } as CSSProperties}
-            title={`${signed(bin.centre, percent)}: ${percent(bin.share)} of hours`}
+            title={`${binName(bin.centre, i, data.residuals.length)}: ${percent(bin.share)} of hours`}
           />
         ))}
       </div>
       <p className="axis-ends">
-        <span>{'\u2212'}10% too low</span>
+        <span>10% or more too low</span>
         <span>exact</span>
-        <span>+10% too high</span>
+        <span>10% or more too high</span>
       </p>
     </section>
   );
@@ -239,7 +253,7 @@ export function BacktestPage() {
   const asked = params.get('period');
   const period = PERIODS.some((p) => p.value === asked) && asked ? asked : '365';
   const start = period === '365' || !last ? undefined : addDays(last, 1 - Number(period));
-  const query = useBacktest(zone, model, start);
+  const query = useBacktest(zone, model, start, period === '365' || last !== undefined);
   const zones = useZones();
   const scores = useLeaderboard();
   const score = (key: string) => scores.data?.find((s) => s.zone === zone && s.model === key);

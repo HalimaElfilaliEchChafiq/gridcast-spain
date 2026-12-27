@@ -79,7 +79,19 @@ function ForecastChart({ day, previous }: { day: DayForecast; previous?: DayFore
 
 function operatorError(data: DayForecast): string {
   if (data.operator_mape !== null) return percent(data.operator_mape, 2);
-  return data.hours.some((point) => point.operator !== null) ? 'Pending' : 'None';
+  return data.hours.some((point) => point.operator !== null) ? dayError(data, null) : 'None';
+}
+
+/** A past day without an error has a gap at the source and will never get one. */
+function dayError(data: DayForecast, error: number | null): string {
+  if (error !== null) return percent(error, 2);
+  return dayStatus(data.day) === 'Past day' ? 'Not available' : 'Pending';
+}
+
+function missingHours(data: DayForecast): string {
+  if (dayStatus(data.day) !== 'Past day') return 'when the day is complete';
+  const gaps = data.hours.filter((point) => point.actual === null).length;
+  return `${gaps} of ${data.hours.length} hours missing at the source`;
 }
 
 /** The highest hour that was measured, once the whole day is known. */
@@ -107,9 +119,12 @@ function HoursTable({ data }: { data: DayForecast }) {
           </tr>
         </thead>
         <tbody>
-          {data.hours.map((point) => (
+          {data.hours.map((point, i) => (
             <tr key={point.ts}>
-              <th scope="row">{hour(point.hour)}</th>
+              <th scope="row">
+                {hour(point.hour)}
+                {data.hours[i - 1]?.hour === point.hour && ', second time'}
+              </th>
               <td>{megawatts(point.q50)}</td>
               <td>
                 {megawatts(point.q10)} to {megawatts(point.q90)}
@@ -187,10 +202,10 @@ export function ForecastPage() {
               )}
               <Figure
                 label="Error on this day"
-                value={data.mape === null ? 'Pending' : percent(data.mape, 2)}
+                value={dayError(data, data.mape)}
                 detail={
                   data.mape === null
-                    ? 'when the day is complete'
+                    ? missingHours(data)
                     : info && `${percent(info.mape, 2)} on average`
                 }
               />
@@ -203,7 +218,7 @@ export function ForecastPage() {
               />
               <Figure
                 label="Repeating last week"
-                value={data.naive_mape === null ? 'Pending' : percent(data.naive_mape, 2)}
+                value={dayError(data, data.naive_mape)}
                 detail="error of that simple guess"
               />
             </dl>

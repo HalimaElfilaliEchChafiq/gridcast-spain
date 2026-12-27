@@ -145,6 +145,17 @@ button:disabled {
 main {
   min-inline-size: 0;
 }
+.loaded {
+  display: grid;
+  gap: var(--space-5);
+  min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+/* Short waits stay invisible; a slow answer dims the old one. */
+.is-stale {
+  opacity: 0.5;
+  transition: opacity 120ms ease-out 200ms;
+}
 .page {
   display: grid;
   gap: var(--space-5);
@@ -326,6 +337,14 @@ kbd {
   inline-size: 100%;
   opacity: 0;
   cursor: pointer;
+}
+/* While it is edited, the field itself is shown, with the part that is being typed. */
+.stepper-day input:focus {
+  padding-inline: var(--space-2);
+  background: var(--surface);
+  border: 0;
+  outline: none;
+  opacity: 1;
 }
 .stepper-day:focus-within {
   z-index: 1;
@@ -785,6 +804,11 @@ button.legend-item:disabled {
 .day-bars i:hover,
 .histogram i:hover {
   background: var(--heat-4);
+}
+.day-bars i.is-cut,
+.holiday-key i.is-cut {
+  border-block-start: 4px dotted var(--bg);
+  background-clip: border-box;
 }
 .gridline {
   position: absolute;

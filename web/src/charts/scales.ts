@@ -28,6 +28,21 @@ export function needsLightText(value: number): boolean {
   return Math.abs(value) >= 12;
 }
 
+const STEPS = [0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500];
+const MAX_LINES = 5;
+const ROOM = 1.5;
+
+/**
+ * Scale of a bar chart that one extreme value must not flatten: bars above `high` are cut off.
+ * The limit leaves room above the 99th percentile, so ordinary peaks are never cut.
+ */
+export function barScale(values: number[]): { high: number; step: number } {
+  const sorted = [...values].sort((a, b) => a - b);
+  const usual = sorted[Math.floor((sorted.length - 1) * 0.99)] ?? 1;
+  const high = Math.min(sorted.at(-1) ?? 1, usual * ROOM) || 1;
+  return { high, step: STEPS.find((step) => high / step <= MAX_LINES) ?? high };
+}
+
 export const HEAT_STEPS = 6;
 
 /** Index 1 to 6 of a value inside a range, for the sequential scale. */

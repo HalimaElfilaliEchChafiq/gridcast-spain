@@ -80,11 +80,14 @@ test('the backtest answers for every model it offers', async ({ page }) => {
   const names = await page.getByRole('option').allTextContents();
   expect(names.length).toBeGreaterThan(2);
   await page.keyboard.press('Escape');
-  for (const name of names) {
+  const shown = await picker.textContent();
+  for (const name of names.filter((other) => other !== shown)) {
+    const answer = page.waitForResponse(/\/api\/backtest\/.*model=/);
     await picker.click();
     await page.getByRole('option', { name, exact: true }).click();
+    expect((await answer).ok(), name).toBe(true);
     await expect(picker).toHaveText(name);
-    await expect(page.getByText('Days replayed')).toBeVisible();
+    await expect(page.locator('.loaded')).toHaveAttribute('aria-busy', 'false');
     await expect(page.getByRole('alert')).toHaveCount(0);
   }
 });
@@ -118,6 +121,23 @@ test('the leaderboard sorts by any column', async ({ page }) => {
     'aria-sort',
     'ascending',
   );
+  const cells = await page.locator('.scores tbody td:nth-child(3)').allTextContents();
+  const values = cells.map((text) => Number.parseFloat(text));
+  expect(values.length).toBeGreaterThan(2);
+  expect(values).toEqual([...values].sort((a, b) => a - b));
+});
+
+test('a year can be typed into the date field', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'a phone opens its own date picker');
+  await page.goto(`/forecast?zone=${ZONE}`);
+  const field = page.getByLabel('Forecast day');
+  const day = await field.inputValue();
+  await field.focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type(day.slice(0, 4));
+  await expect(field).toHaveValue(day);
+  await expect(page).not.toHaveURL(/day=0/);
 });
 
 test('the palette opens with the keyboard', async ({ page }, info) => {

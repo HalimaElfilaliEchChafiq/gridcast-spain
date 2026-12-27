@@ -24,19 +24,32 @@ function byDifference(a: ZoneOverview, b: ZoneOverview): number {
   return Math.abs(b.versus_normal ?? 0) - Math.abs(a.versus_normal ?? 0);
 }
 
+function pending(finished: boolean): string {
+  return finished ? 'Not available' : 'Pending';
+}
+
 /** The error of the day itself when it is over, otherwise that of the newest finished day. */
-function LatestError({ zone, average }: { zone: ZoneOverview; average: number | undefined }) {
-  const finished = zone.mape !== null;
-  const error = zone.mape ?? zone.latest_mape;
+function LatestError({
+  zone,
+  day,
+  average,
+}: {
+  zone: ZoneOverview;
+  day: string;
+  average: number | undefined;
+}) {
+  const finished = dayStatus(day) === 'Past day';
+  const error = finished ? zone.mape : zone.latest_mape;
   const details = [
+    finished && error === null && 'demand is incomplete at the source',
     finished && zone.actual_peak !== null && `actual peak ${megawatts(zone.actual_peak)} MW`,
     !finished && zone.latest_day && shortDay(zone.latest_day),
     average !== undefined && `average of the test year ${percent(average)}`,
   ];
   return (
     <Figure
-      label={finished ? 'Error on this day' : 'Error the day before'}
-      value={error === null ? 'Pending' : percent(error)}
+      label={finished ? 'Error on this day' : 'Latest known error'}
+      value={error === null ? pending(finished) : percent(error)}
       detail={details.filter(Boolean).join(', ')}
     />
   );
@@ -101,7 +114,7 @@ export function OverviewPage() {
                           : `${versusNormal(national.versus_normal)} against the seasonal normal`
                       }
                     />
-                    <LatestError zone={national} average={score?.mape} />
+                    <LatestError zone={national} day={data.day} average={score?.mape} />
                   </dl>
                 </section>
               )}

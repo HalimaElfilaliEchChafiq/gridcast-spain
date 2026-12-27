@@ -28,7 +28,7 @@ export function NotFound() {
     <article className="page">
       <h1>No page at this address</h1>
       <p>
-        Go back to the <Link to="/">overview</Link> or press Ctrl K to search.
+        Go back to the <Link to="/">overview</Link> or choose a system from the list.
       </p>
     </article>
   );
