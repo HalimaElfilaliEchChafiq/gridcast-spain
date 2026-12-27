@@ -1,9 +1,9 @@
-import { ArrowDown, ArrowUp, CircleCheck } from 'lucide-react';
+import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 
 import { Loaded, Skeleton } from '../components/States';
 import type { ModelScore } from '../lib/api';
-import { decimal, megawatts, percent } from '../lib/format';
+import { decimal, megawatts, percent, signed } from '../lib/format';
 import { useLeaderboard, useZones } from '../lib/queries';
 import { sortRows, type Sorting } from '../lib/sort';
 import { useView } from '../lib/view';
@@ -17,14 +17,14 @@ function meter(mase: number): string {
   return `${Math.min(1, mase / METER_END) * 100}%`;
 }
 
-function beatsNaive(value: boolean | null): ReactNode {
-  if (value === null) return 'reference';
-  if (!value) return 'not proven';
+/** How much more error a model makes than the published forecast, and whether chance explains it. */
+function againstEnsemble(score: ModelScore, final: ModelScore | undefined): ReactNode {
+  if (score.against_ensemble === null || !final) return 'published';
   return (
-    <span className="yes">
-      <CircleCheck size={16} aria-hidden="true" />
-      significant
-    </span>
+    <>
+      {signed((score.mae / final.mae - 1) * 100, percent)}
+      <small>{score.against_ensemble === 'unclear' ? 'may be chance' : 'significant'}</small>
+    </>
   );
 }
 
@@ -33,7 +33,7 @@ const NONE = '\u2013';
 const COLUMNS: {
   key: Extract<keyof ModelScore, string>;
   title: string;
-  cell: (score: ModelScore) => ReactNode;
+  cell: (score: ModelScore, final: ModelScore | undefined) => ReactNode;
 }[] = [
   {
     key: 'label',
@@ -72,9 +72,9 @@ const COLUMNS: {
     cell: (score) => (score.coverage_80 === null ? NONE : percent(score.coverage_80)),
   },
   {
-    key: 'better_than_naive',
-    title: 'Beats last week',
-    cell: (score) => beatsNaive(score.better_than_naive),
+    key: 'against_ensemble',
+    title: 'Error against GridCast',
+    cell: againstEnsemble,
   },
 ];
 
@@ -92,10 +92,13 @@ export function LeaderboardPage() {
     () =>
       sortRows(
         (query.data ?? []).filter((score) => score.zone === zone),
-        sorting,
+        // The difference from the published forecast grows with the error itself.
+        sorting.key === 'against_ensemble' ? { ...sorting, key: 'mae' } : sorting,
       ),
     [query.data, zone, sorting],
   );
+
+  const final = rows.find((score) => score.model === 'ensemble');
 
   return (
     <article className="page">
@@ -103,9 +106,9 @@ export function LeaderboardPage() {
       <header className="page-head">
         <h1>Leaderboard, {name}</h1>
         <p>
-          Every model, same days, same rules. MASE compares each error with repeating last week,
-          measured in the years before the test: below 1.00 is better. The grid operator keeps
-          revising its curve during the day, so it knows more than the models do.
+          Every model, same days, same rules. MASE below 1.00 beats repeating last week. Only the
+          published forecasts have an 80% range. The grid operator keeps revising its curve during
+          the day, so it knows more than the models do.
         </p>
       </header>
       <Loaded query={query} skeleton={<Skeleton className="skeleton-page" />}>
@@ -144,7 +147,7 @@ export function LeaderboardPage() {
                   {rows.map((score) => (
                     <tr key={score.model} className={rowClass(score.model)}>
                       {COLUMNS.map((column) => (
-                        <td key={column.key}>{column.cell(score)}</td>
+                        <td key={column.key}>{column.cell(score, final)}</td>
                       ))}
                     </tr>
                   ))}
@@ -152,9 +155,9 @@ export function LeaderboardPage() {
               </table>
             </div>
             <p className="table-note">
-              The tick on each bar marks 1.00. CRPS and the 80% range exist only for forecasts
-              published with calibrated ranges. A difference is significant at 5% in a
-              Diebold-Mariano test.
+              The tick on each bar marks 1.00: the error of repeating last week, measured in the
+              year before the test. The last column compares the mean absolute error, with a
+              Diebold-Mariano test at 5%.
             </p>
           </>
         )}

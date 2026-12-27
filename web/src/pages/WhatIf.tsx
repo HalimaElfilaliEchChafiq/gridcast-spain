@@ -9,7 +9,7 @@ import { scenarioOption } from '../charts/scenarioOption';
 import { Figure } from '../components/Figure';
 import { Loaded, Skeleton } from '../components/States';
 import { useCompact } from '../lib/compact';
-import { api, type Scenario } from '../lib/api';
+import { api, type DayForecast, type Scenario } from '../lib/api';
 import { changeOf, clock, longDay, megawatts, percent, signed } from '../lib/format';
 import { sameZone, useForecast, useZones } from '../lib/queries';
 import { useView } from '../lib/view';
@@ -20,9 +20,25 @@ function degrees(value: number): string {
   return signed(value, (v) => `${v.toFixed(1)} \u00b0C`);
 }
 
-function ScenarioChart({ data, timezone }: { data: Scenario; timezone: string }) {
+function mean(values: (number | null)[]): number | null {
+  const known = values.filter((value): value is number => value !== null);
+  return known.length === 0 ? null : known.reduce((a, b) => a + b, 0) / known.length;
+}
+
+function ScenarioChart({
+  data,
+  timezone,
+  forecast,
+}: {
+  data: Scenario;
+  timezone: string;
+  forecast: DayForecast | undefined;
+}) {
   const compact = useCompact();
-  const option = useMemo(() => scenarioOption(data, timezone, compact), [data, timezone, compact]);
+  const option = useMemo(() => {
+    const range = forecast?.hours.map((point) => ({ low: point.q10, high: point.q90 }));
+    return scenarioOption(data, timezone, compact, range);
+  }, [data, timezone, compact, forecast]);
   return (
     <EChart
       className="chart-scenario"
@@ -131,7 +147,9 @@ export function WhatIfPage() {
         {(data) => {
           const timezone = forecast.data?.timezone ?? 'Europe/Madrid';
           const at = (index: number) => clock(data.hours[index] ?? '', timezone);
-          const peakClock = (values: number[]) => at(values.indexOf(Math.max(...values)));
+          const moves = data.changed.map((value, i) => value - (data.base[i] ?? value));
+          const largest = moves.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a), 0);
+          const warmth = mean(forecast.data?.hours.map((point) => point.temperature) ?? []);
           const evening = data.changed.filter((_, i) => at(i) >= '18:00' && at(i) <= '22:00');
           return (
             <>
@@ -143,16 +161,24 @@ export function WhatIfPage() {
                   detail={`to ${megawatts(Math.max(...evening))} MW, between 18:00 and 23:00`}
                 />
                 <Figure
-                  label="Highest hour"
-                  value={megawatts(Math.max(...data.changed))}
+                  label="Largest change in an hour"
+                  value={signed(largest, changeOf(Math.max(...data.changed)))}
                   unit="MW"
-                  detail={`in the hour from ${peakClock(data.changed)}, forecast ${peakClock(data.base)}`}
+                  detail={largest === 0 ? 'no change' : `hour from ${at(moves.indexOf(largest))}`}
                 />
                 <Figure
                   label="Energy over the day"
                   value={signed(data.energy_change, percent)}
                   detail="against the forecast"
                 />
+                {warmth !== null && (
+                  <Figure
+                    label="Average temperature"
+                    value={(warmth + change).toFixed(1)}
+                    unit={'\u00b0C'}
+                    detail={`forecast ${warmth.toFixed(1)} \u00b0C`}
+                  />
+                )}
               </dl>
               <section className="chart-block">
                 <div className="legend">
@@ -164,9 +190,13 @@ export function WhatIfPage() {
                     <i className="swatch-line forecast" />
                     Forecast
                   </span>
-                  <span className="tag">Model scenario, no uncertainty range</span>
+                  <span className="legend-item">
+                    <i className="swatch-band" />
+                    80% range of the forecast
+                  </span>
+                  <span className="tag">Model scenario, without a range of its own</span>
                 </div>
-                <ScenarioChart data={data} timezone={timezone} />
+                <ScenarioChart data={data} timezone={timezone} forecast={forecast.data} />
               </section>
             </>
           );

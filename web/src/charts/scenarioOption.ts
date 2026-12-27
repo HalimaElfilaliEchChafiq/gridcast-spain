@@ -8,9 +8,10 @@ export function scenarioOption(
   data: Scenario,
   timezone: string,
   compact = false,
+  range: { low: number; high: number }[] = [],
 ): EChartsCoreOption {
   const labels = data.hours.map((hour) => clock(hour, timezone));
-  const all = [...data.base, ...data.changed];
+  const all = [...data.base, ...data.changed, ...range.flatMap((r) => [r.low, r.high])];
   const low = Math.min(...all);
   const high = Math.max(...all);
   const margin = (high - low) * 0.12;
@@ -62,6 +63,21 @@ export function scenarioOption(
       splitLine: { lineStyle: { color: token('line') } },
     },
     series: [
+      {
+        ...base,
+        stack: 'range',
+        silent: true,
+        lineStyle: { opacity: 0 },
+        data: range.map((r) => r.low),
+      },
+      {
+        ...base,
+        stack: 'range',
+        silent: true,
+        lineStyle: { opacity: 0 },
+        areaStyle: { color: token('band-80') },
+        data: range.map((r) => r.high - r.low),
+      },
       { ...base, data: data.base, lineStyle: { color: token('forecast'), width: 2 } },
       { ...base, data: data.changed, lineStyle: { color: token('scenario'), width: 3 } },
     ],

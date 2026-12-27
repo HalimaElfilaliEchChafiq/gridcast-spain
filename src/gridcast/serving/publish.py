@@ -44,7 +44,7 @@ MODEL_CARDS: Mapping[str, tuple[str, str]] = {
     "lightgbm": ("LightGBM", "boosted trees"),
     "lightgbm_zone": ("LightGBM per system", "boosted trees"),
     "catboost": ("CatBoost", "boosted trees"),
-    "linear_trees": ("Ridge + LightGBM", "boosted trees"),
+    "linear_trees": ("Ridge + LightGBM", "combined model"),
     "hybrid": ("Chronos-2 + ridge + LightGBM", "combined model"),
     "hybrid_zone": ("Chronos-2 + ridge + LightGBM per system", "combined model"),
     "gru": ("GRU", "neural network"),
@@ -94,12 +94,28 @@ def on_common_hours(
     }
 
 
+def _against(
+    table: pl.DataFrame, final: pl.DataFrame, actuals: pl.DataFrame, period: Period
+) -> pl.DataFrame:
+    """Say per zone whether a model is better or worse than the ensemble beyond chance."""
+    if table is final:
+        return pl.DataFrame(schema={"zone": pl.String, "against_ensemble": pl.String})
+    return compare(table, final, actuals, period).select(
+        "zone",
+        against_ensemble=pl.when(pl.col("p_value") >= SIGNIFICANCE)
+        .then(pl.lit("unclear"))
+        .when(pl.col("statistic") < 0)
+        .then(pl.lit("better"))
+        .otherwise(pl.lit("worse")),
+    )
+
+
 def score_table(
     forecasts: Mapping[str, pl.DataFrame], actuals: pl.DataFrame, period: Period
 ) -> pl.DataFrame:
-    """Score every model in every zone and test it against the weekly seasonal naive."""
+    """Score every model in every zone; test it against last week's value and the ensemble."""
     forecasts = on_common_hours(forecasts, actuals, period)
-    naive = forecasts[NAIVE_MODEL]
+    naive, final = forecasts[NAIVE_MODEL], forecasts[FINAL_MODEL]
     parts = []
     for name, table in forecasts.items():
         scored = score(table, actuals, period)
@@ -116,12 +132,13 @@ def score_table(
                 better_than_naive=(pl.col("p_value") < SIGNIFICANCE) & (pl.col("statistic") < 0),
             )
             scored = scored.join(tested, on="zone", how="left")
+        scored = scored.join(_against(table, final, actuals, period), on="zone", how="left")
         label, family = MODEL_CARDS[name]
         parts.append(
             scored.select(
                 "zone", "hours", "mae", "rmse", "mape", "smape", "mase", "crps", "coverage_80",
-                "coverage_95", "better_than_naive", model=pl.lit(name), label=pl.lit(label),
-                family=pl.lit(family),
+                "coverage_95", "better_than_naive", "against_ensemble", model=pl.lit(name),
+                label=pl.lit(label), family=pl.lit(family),
             )
         )  # fmt: skip
     return pl.concat(parts)

@@ -7,7 +7,7 @@ import { Figure } from '../components/Figure';
 import { Loaded, Skeleton } from '../components/States';
 import { useCompact } from '../lib/compact';
 import type { DayForecast } from '../lib/api';
-import { addDays, energy, hour, longDay, megawatts, percent } from '../lib/format';
+import { dayStatus, addDays, energy, hour, longDay, megawatts, percent } from '../lib/format';
 import { useForecast, useZones } from '../lib/queries';
 import { useView } from '../lib/view';
 
@@ -73,6 +73,15 @@ function operatorError(data: DayForecast): string {
   return data.hours.some((point) => point.operator !== null) ? 'Pending' : 'None';
 }
 
+/** The highest hour that was measured, once the whole day is known. */
+function actualPeak(data: DayForecast): { actual: number; hour: number } | undefined {
+  const known = data.hours.flatMap(({ actual, hour: at }) =>
+    actual === null ? [] : [{ actual, hour: at }],
+  );
+  if (known.length < data.hours.length) return undefined;
+  return known.reduce((a, b) => (b.actual > a.actual ? b : a));
+}
+
 /** The chart is a drawing; these are the same hours for a screen reader. */
 function HoursTable({ data }: { data: DayForecast }) {
   return (
@@ -118,6 +127,7 @@ export function ForecastPage() {
     <Loaded query={query} skeleton={<Skeleton className="skeleton-page" />}>
       {(data) => {
         const total = energy(data.energy);
+        const reached = actualPeak(data);
         const peak = data.hours.find((point) => point.hour === data.peak_hour);
         return (
           <article className="page">
@@ -125,7 +135,7 @@ export function ForecastPage() {
             <header className="page-head">
               <h1>{info?.name ?? zone}</h1>
               <p>
-                {longDay(data.day)}
+                {longDay(data.day)}. <b>{dayStatus(data.day)}</b>
                 {data.timezone === 'Atlantic/Canary' && ', Canary time, one hour behind Madrid'}
               </p>
               {data.holiday && (
@@ -148,10 +158,24 @@ export function ForecastPage() {
                 unit="MW"
                 detail={
                   peak &&
-                  `80% range ${megawatts(peak.q10)} to ${megawatts(peak.q90)}, in the hour from ${hour(data.peak_hour)}`
+                  `80% range ${megawatts(peak.q10)} to ${megawatts(peak.q90)}, hour from ${hour(data.peak_hour)}`
                 }
               />
-              <Figure label="Energy" value={total.value} unit={total.unit} detail="over the day" />
+              {reached ? (
+                <Figure
+                  label="Actual peak"
+                  value={megawatts(reached.actual)}
+                  unit="MW"
+                  detail={`hour from ${hour(reached.hour)}`}
+                />
+              ) : (
+                <Figure
+                  label="Energy"
+                  value={total.value}
+                  unit={total.unit}
+                  detail="over the day"
+                />
+              )}
               <Figure
                 label="Error on this day"
                 value={data.mape === null ? 'Pending' : percent(data.mape, 2)}
@@ -164,12 +188,12 @@ export function ForecastPage() {
               <Figure
                 label="Grid operator error"
                 value={operatorError(data)}
-                detail="its curve is revised during the day"
+                detail="revised during the day"
               />
               <Figure
                 label="Same hour last week"
                 value={data.naive_mape === null ? 'Pending' : percent(data.naive_mape, 2)}
-                detail="error of the simple guess"
+                detail="error if you repeat it"
               />
             </dl>
             <ForecastChart

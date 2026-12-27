@@ -3,7 +3,7 @@ import { Fragment } from 'react';
 import { Figure } from '../components/Figure';
 import { Loaded, Skeleton } from '../components/States';
 import type { Quality } from '../lib/api';
-import { dayOfYear, localDay, percent, shortDay } from '../lib/format';
+import { MONTHS, dayOfYear, localDay, percent, shortDay } from '../lib/format';
 import { useQuality, useZones } from '../lib/queries';
 import { useView } from '../lib/view';
 
@@ -17,7 +17,6 @@ const STATUS = {
 const MADRID = 'Europe/Madrid';
 /** The end of a period is the first instant after it. */
 const lastDay = (period: Quality['flagged'][number]) => localDay(period.end, MADRID, -1);
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function DayCalendar({ data }: { data: Quality }) {
   const years = new Map<string, Quality['days']>();
@@ -96,7 +95,7 @@ export function DataChecksPage() {
                 <Figure
                   label="Complete days"
                   value={data.complete_days.toLocaleString('en-GB')}
-                  detail={`${percent((data.complete_days / data.total_days) * 100, 2)} of ${data.total_days.toLocaleString('en-GB')}`}
+                  detail={`${percent((data.complete_days / data.total_days) * 100)} of ${shortDay(data.days[0]?.day ?? '')} to ${shortDay(data.days.at(-1)?.day ?? '')}`}
                 />
                 <Figure
                   label="Clock changes"
@@ -116,14 +115,13 @@ export function DataChecksPage() {
               </dl>
               <DayCalendar data={data} />
               <ul className="legend">
-                {(Object.keys(STATUS) as (keyof typeof STATUS)[])
-                  .filter((status) => status !== 'incomplete' || missing.length > 0)
-                  .map((status) => (
-                    <li key={status} className="legend-item">
-                      <i className={`swatch-day is-${status}`} />
-                      {STATUS[status]}
-                    </li>
-                  ))}
+                {(Object.keys(STATUS) as (keyof typeof STATUS)[]).map((status) => (
+                  <li key={status} className="legend-item">
+                    <i className={`swatch-day is-${status}`} />
+                    {STATUS[status]}
+                    {status === 'incomplete' && missing.length === 0 && ' (none here)'}
+                  </li>
+                ))}
               </ul>
               <section>
                 <h2>Flagged periods</h2>
@@ -138,6 +136,10 @@ export function DataChecksPage() {
                     </li>
                   ))}
                 </ul>
+                <p className="table-note">
+                  Strikes and local outages stay in the training data and in the scores. The
+                  backtest names them when they explain a large error.
+                </p>
               </section>
               {missing.length > 0 && (
                 <details className="gaps">

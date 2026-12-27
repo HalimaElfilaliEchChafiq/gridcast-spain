@@ -5,7 +5,7 @@ import { Figure } from '../components/Figure';
 import { Picker } from '../components/Picker';
 import { Loaded, Skeleton } from '../components/States';
 import { isStatic, type Backtest } from '../lib/api';
-import { addDays, hour, percent, shortDay, signed } from '../lib/format';
+import { MONTHS, addDays, hour, percent, shortDay, signed } from '../lib/format';
 import { useBacktest, useLeaderboard, useZones } from '../lib/queries';
 import { reveal } from '../lib/reveal';
 import { useView } from '../lib/view';
@@ -120,6 +120,11 @@ function Gridlines({ high, step }: { high: number; step: number }) {
   ));
 }
 
+function barClass(day: Backtest['days'][number], worst: Backtest['days'][number]) {
+  if (day === worst) return 'is-worst';
+  return day.holiday ? 'is-holiday' : undefined;
+}
+
 function ErrorTimeline({ data }: { data: Backtest }) {
   const high = Math.max(...data.days.map((d) => d.mape));
   const worst = data.days.reduce((a, b) => (b.mape > a.mape ? b : a));
@@ -128,6 +133,9 @@ function ErrorTimeline({ data }: { data: Backtest }) {
       <div className="section-head">
         <h2>Error of every day, %</h2>
         <p>
+          <span className="holiday-key">
+            <i /> public holiday
+          </span>
           Worst: {shortDay(worst.day)}, <b>{percent(worst.mape, 2)}</b>
           {(worst.event ?? worst.holiday) &&
             `, ${(worst.event ?? worst.holiday ?? '').toLowerCase()}`}
@@ -142,7 +150,7 @@ function ErrorTimeline({ data }: { data: Backtest }) {
         {data.days.map((d) => (
           <i
             key={d.day}
-            className={d.holiday ? 'is-holiday' : undefined}
+            className={barClass(d, worst)}
             style={{ '--size': d.mape / high } as CSSProperties}
             title={[`${shortDay(d.day)}: ${percent(d.mape, 2)}`, d.holiday, d.event]
               .filter(Boolean)
@@ -150,12 +158,18 @@ function ErrorTimeline({ data }: { data: Backtest }) {
           />
         ))}
       </div>
-      <p className="axis-ends">
-        <span>{shortDay(data.start)}</span>
-        <span className="holiday-key">
-          <i /> public holiday
-        </span>
-        <span>{shortDay(data.end)}</span>
+      <p className="axis-months" aria-hidden="true">
+        {data.days.map(
+          (d, index) =>
+            d.day.endsWith('-01') && (
+              <span
+                key={d.day}
+                style={{ insetInlineStart: `${(index / data.days.length) * 100}%` }}
+              >
+                {MONTHS[Number(d.day.slice(5, 7)) - 1]}
+              </span>
+            ),
+        )}
       </p>
     </section>
   );

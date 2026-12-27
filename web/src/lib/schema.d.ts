@@ -404,6 +404,11 @@ export interface components {
              * @description Diebold-Mariano at 5 % against the weekly seasonal naive
              */
             better_than_naive: boolean | null;
+            /**
+             * Against Ensemble
+             * @description Diebold-Mariano at 5 % against the published ensemble
+             */
+            against_ensemble: ("better" | "worse" | "unclear") | null;
         };
         /**
          * Overview

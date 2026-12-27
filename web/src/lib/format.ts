@@ -92,6 +92,13 @@ export function dayMonth(day: string | null): string {
   return day === null ? '' : shortDay(day).slice(0, -5);
 }
 
+/** Whether a day is past, today or tomorrow in Madrid. */
+export function dayStatus(day: string, now = new Date()): string {
+  const today = now.toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+  if (day === today) return 'Today';
+  return day > today ? 'Tomorrow' : 'Past day';
+}
+
 /** Calendar day of an instant in a time zone, as 2026-02-28. */
 export function localDay(instant: string, timezone: string, shift = 0): string {
   return new Date(new Date(instant).getTime() + shift).toLocaleDateString('sv-SE', {
@@ -124,3 +131,18 @@ export function addDays(day: string, count: number): string {
   date.setUTCDate(date.getUTCDate() + count);
   return date.toISOString().slice(0, 10);
 }
+
+export const MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];

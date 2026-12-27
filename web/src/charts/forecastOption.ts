@@ -86,6 +86,10 @@ export function forecastOption(
   const issuedLabel = clock(day.issued_at, day.timezone);
   const issuedIndex = rows.findIndex((r, i) => i < offset && r.label === issuedLabel);
   const peakIndex = offset + day.hours.findIndex((point) => point.hour === day.peak_hour);
+  const everyHours = compact ? 12 : 6;
+  const labelled = (row: Row | undefined) =>
+    Number((row?.label ?? '').slice(0, 2)) % everyHours === 0;
+  const firstLabel = rows.findIndex(labelled);
   const ink = token('ink-2');
   const line = token('line');
   const text = { color: ink, fontFamily: token('font-data'), fontSize: 12 };
@@ -125,7 +129,7 @@ export function forecastOption(
     animation: !reducedMotion(),
     animationDuration: 240,
     grid: [
-      { left: 64, right: 20, top: 34, bottom: 146 },
+      { left: 64, right: 20, top: compact ? 52 : 34, bottom: 146 },
       { left: 64, right: 20, height: 62, bottom: 52 },
     ],
     tooltip: {
@@ -157,15 +161,14 @@ export function forecastOption(
         axisLine: { lineStyle: { color: line } },
         axisLabel: {
           ...text,
-          interval: (index: number) => {
-            const at = Number((rows[index]?.label ?? '').slice(0, 2));
-            return at % (compact ? 12 : 6) === 0;
-          },
+          interval: (index: number) => labelled(rows[index]),
           lineHeight: 18,
           formatter: (index: string) => {
             const row = rows[Number(index)];
             if (!row) return '';
-            return row.label === '00:00' ? `${row.label}\n${row.dayLabel}` : row.label;
+            return row.label === '00:00' || Number(index) === firstLabel
+              ? `${row.label}\n${row.dayLabel}`
+              : row.label;
           },
         },
       },
@@ -174,6 +177,7 @@ export function forecastOption(
       {
         type: 'value',
         name: 'Demand, MW',
+        nameGap: compact ? 32 : 15,
         nameTextStyle: { ...text, align: 'left', padding: [0, 0, 4, -52] },
         min: lowest - margin,
         max: highest + margin,
@@ -229,7 +233,12 @@ export function forecastOption(
               fontFamily: token('font-ui'),
               fontSize: 13,
             },
-            data: [[{ name: 'Not known when issued', xAxis: issuedIndex }, { xAxis: offset }]],
+            data: [
+              [
+                { name: 'Rest of the day:\nnot known when issued', xAxis: issuedIndex },
+                { xAxis: offset },
+              ],
+            ],
           },
         }),
       },
@@ -249,15 +258,7 @@ export function forecastOption(
           symbol: 'circle',
           symbolSize: 8,
           itemStyle: { color: token('forecast'), borderColor: token('bg'), borderWidth: 2 },
-          label: {
-            position: 'top',
-            distance: compact ? 26 : 40,
-            formatter: `Peak ${megawatts(day.peak)}`,
-            color: token('forecast'),
-            fontFamily: token('font-ui'),
-            fontWeight: 600,
-            fontSize: 13,
-          },
+          label: { show: false },
           data: [{ coord: [peakIndex, day.peak] }],
         },
         z: 6,

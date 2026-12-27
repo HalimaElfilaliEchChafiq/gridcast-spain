@@ -1,6 +1,7 @@
 """Response shapes of the public API; the web client generates its types from them."""
 
 from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -98,6 +99,9 @@ class ModelScore(BaseModel):
     coverage_95: float | None
     better_than_naive: bool | None = Field(
         description="Diebold-Mariano at 5 % against the weekly seasonal naive"
+    )
+    against_ensemble: Literal["better", "worse", "unclear"] | None = Field(
+        description="Diebold-Mariano at 5 % against the published ensemble"
     )
 
 
