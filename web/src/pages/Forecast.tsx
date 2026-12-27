@@ -188,7 +188,9 @@ export function ForecastPage() {
               <Figure
                 label="Grid operator error"
                 value={operatorError(data)}
-                detail="revised during the day"
+                detail={
+                  operatorError(data) === 'None' ? 'not published here' : 'revised during the day'
+                }
               />
               <Figure
                 label="Same hour last week"
