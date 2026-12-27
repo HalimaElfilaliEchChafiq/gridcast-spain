@@ -13,6 +13,10 @@ const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const WEEKDAY_NAMES = [
   'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
 ]; // prettier-ignore
+const FIRST_KIND = 'Workday';
+const GROUP_ORDER = [
+  'Winter', 'Spring', 'Summer', 'Autumn', FIRST_KIND, 'Weekend', 'Public holiday',
+]; // prettier-ignore
 const PERIODS = [
   { value: '365', label: 'All days' },
   { value: '90', label: 'Last 90 days' },
@@ -20,7 +24,9 @@ const PERIODS = [
 ];
 
 function HeatMap({ data }: { data: Backtest }) {
-  const values = data.heatmap.map((cell) => cell.mape);
+  // Steps follow the printed digits, so equal numbers always share a colour.
+  const printed = (mape: number) => Math.round(mape * 10) / 10;
+  const values = data.heatmap.map((cell) => printed(cell.mape));
   const low = Math.min(...values);
   const high = Math.max(...values);
   const worst = data.heatmap.reduce((a, b) => (b.mape > a.mape ? b : a));
@@ -58,7 +64,7 @@ function HeatMap({ data }: { data: Backtest }) {
               {Array.from({ length: 24 }, (_, h) => {
                 const item = data.heatmap.find((c) => c.weekday === weekday && c.hour === h);
                 if (!item) return <td key={h} />;
-                const step = heatStep(item.mape, low, high);
+                const step = heatStep(printed(item.mape), low, high);
                 return (
                   <td
                     key={h}
@@ -81,9 +87,24 @@ function HeatMap({ data }: { data: Backtest }) {
           <i key={i} className={`heat-${i + 1}`} />
         ))}
         {percent(high)} mean absolute error
+        <span className="scroll-cue">Scroll sideways for later hours</span>
       </p>
     </section>
   );
+}
+
+/** Horizontal grid lines with their value, drawn behind bars that fill the plot from the bottom. */
+function Gridlines({ high, step }: { high: number; step: number }) {
+  return Array.from({ length: Math.floor(high / step) }, (_, i) => (i + 1) * step).map((value) => (
+    <span
+      key={value}
+      className="gridline"
+      style={{ '--at': value / high } as CSSProperties}
+      aria-hidden="true"
+    >
+      {value}%
+    </span>
+  ));
 }
 
 function ErrorTimeline({ data }: { data: Backtest }) {
@@ -92,10 +113,11 @@ function ErrorTimeline({ data }: { data: Backtest }) {
   return (
     <section>
       <div className="section-head">
-        <h2>Error of every day</h2>
+        <h2>Error of every day, %</h2>
         <p>
           Worst: {shortDay(worst.day)}, <b>{percent(worst.mape, 2)}</b>
-          {worst.holiday && `, ${worst.holiday}`}
+          {(worst.event ?? worst.holiday) &&
+            `, ${(worst.event ?? worst.holiday ?? '').toLowerCase()}`}
         </p>
       </div>
       <div
@@ -103,12 +125,15 @@ function ErrorTimeline({ data }: { data: Backtest }) {
         role="img"
         aria-label={`Daily error from ${shortDay(data.start)} to ${shortDay(data.end)}, worst ${percent(worst.mape, 2)} on ${shortDay(worst.day)}`}
       >
+        <Gridlines high={high} step={2} />
         {data.days.map((d) => (
           <i
             key={d.day}
             className={d.holiday ? 'is-holiday' : undefined}
             style={{ '--size': d.mape / high } as CSSProperties}
-            title={`${shortDay(d.day)}: ${percent(d.mape, 2)}${d.holiday ? `, ${d.holiday}` : ''}`}
+            title={[`${shortDay(d.day)}: ${percent(d.mape, 2)}`, d.holiday, d.event]
+              .filter(Boolean)
+              .join(', ')}
           />
         ))}
       </div>
@@ -128,7 +153,7 @@ function Residuals({ data }: { data: Backtest }) {
   return (
     <section>
       <div className="section-head">
-        <h2>Too high or too low</h2>
+        <h2>Too high or too low, share of hours</h2>
         <p>
           Average bias <b>{signed(data.bias, (v) => percent(v, 2))}</b>
         </p>
@@ -138,6 +163,7 @@ function Residuals({ data }: { data: Backtest }) {
         role="img"
         aria-label={`Distribution of hourly errors, average ${signed(data.bias, (v) => percent(v, 2))}`}
       >
+        <Gridlines high={high} step={5} />
         {data.residuals.map((bin) => (
           <i
             key={bin.centre}
@@ -163,13 +189,18 @@ function Groups({ data }: { data: Backtest }) {
         <h2>Error by season and type of day</h2>
       </div>
       <ul className="bars">
-        {data.groups.map((group) => (
-          <li key={group.label}>
-            <span>{group.label}</span>
-            <i style={{ '--size': group.mape / high } as CSSProperties} />
-            <b>{percent(group.mape, 2)}</b>
-          </li>
-        ))}
+        {GROUP_ORDER.flatMap((label) => data.groups.filter((g) => g.label === label)).map(
+          (group) => (
+            <li
+              key={group.label}
+              className={group.label === FIRST_KIND ? 'is-new-group' : undefined}
+            >
+              <span>{group.label}</span>
+              <i style={{ '--size': group.mape / high } as CSSProperties} />
+              <b>{percent(group.mape, 2)}</b>
+            </li>
+          ),
+        )}
       </ul>
     </section>
   );

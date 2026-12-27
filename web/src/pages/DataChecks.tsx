@@ -40,11 +40,22 @@ function DayCalendar({ data }: { data: Quality }) {
               role="img"
               aria-label={`${year}: ${good} of ${days.length} days complete`}
             >
-              {days.map((d, i) => (
+              {data.flagged
+                .filter((period) => period.start.startsWith(year))
+                .map((period) => (
+                  <span
+                    key={period.start}
+                    className="calendar-tag"
+                    style={{ gridColumnStart: dayOfYear(period.end.slice(0, 10)) + 2 }}
+                  >
+                    {period.reason.split(/:| of the | at /)[0]}
+                  </span>
+                ))}
+              {days.map((d) => (
                 <i
                   key={d.day}
                   className={`is-${d.status}`}
-                  style={i === 0 ? { gridColumnStart: dayOfYear(d.day) } : undefined}
+                  style={{ gridColumnStart: dayOfYear(d.day) }}
                   title={`${shortDay(d.day)}: ${d.hours} of ${d.expected} hours, ${STATUS[d.status as keyof typeof STATUS]}`}
                 />
               ))}
@@ -74,6 +85,7 @@ export function DataChecksPage() {
       <Loaded query={query} skeleton={<Skeleton className="skeleton-page" />}>
         {(data) => {
           const count = (status: string) => data.days.filter((d) => d.status === status).length;
+          const changes = (hours: number) => data.days.filter((d) => d.expected === hours).length;
           const missing = data.days.filter((d) => d.status === 'incomplete');
           return (
             <>
@@ -85,8 +97,8 @@ export function DataChecksPage() {
                 />
                 <Figure
                   label="Clock changes"
-                  value={count('short') + count('long')}
-                  detail={`${count('short')} with 23 hours, ${count('long')} with 25`}
+                  value={changes(23) + changes(25)}
+                  detail={`${changes(23)} with 23 hours, ${changes(25)} with 25`}
                 />
                 <Figure
                   label="Flagged as abnormal"
@@ -96,7 +108,7 @@ export function DataChecksPage() {
                 <Figure
                   label="Days with gaps"
                   value={missing.length}
-                  detail="left empty, listed below"
+                  detail={missing.length > 0 ? 'left empty, listed below' : 'none found'}
                 />
               </dl>
               <DayCalendar data={data} />
@@ -108,6 +120,20 @@ export function DataChecksPage() {
                   </li>
                 ))}
               </ul>
+              <section>
+                <h2>Flagged periods</h2>
+                <ul className="flagged">
+                  {data.flagged.map((period) => (
+                    <li key={period.start}>
+                      <span>
+                        {shortDay(period.start.slice(0, 10))} to {shortDay(period.end.slice(0, 10))}
+                      </span>
+                      <span>{period.reason}</span>
+                      <span>{period.source}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
               {missing.length > 0 && (
                 <details className="gaps">
                   <summary>Days with missing hours</summary>

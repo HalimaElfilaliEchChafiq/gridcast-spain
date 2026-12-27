@@ -10,7 +10,7 @@ import shapes from './spain.json';
 type Feature = GeoJSON.Feature<GeoJSON.Geometry, { zone: string }>;
 const FEATURES = (shapes as unknown as GeoJSON.FeatureCollection).features as Feature[];
 const WIDTH = 1000;
-const HEIGHT = 680;
+const HEIGHT = 700;
 const CANARY_BOX = { x: 640, y: 500, width: 350, height: 168 };
 
 const CANARY = new Set([
@@ -48,7 +48,7 @@ const mainProjection = geoConicConformal()
   .fitExtent(
     [
       [10, 10],
-      [WIDTH - 30, HEIGHT - 24],
+      [WIDTH - 30, HEIGHT - 48],
     ],
     collection([...mainland, ...MARKERS.map(asPoint)]),
   );
@@ -62,7 +62,7 @@ const canaryProjection = geoMercator().fitExtent(
 
 const LABELS: Record<string, { dx: number; dy: number; anchor: 'start' | 'middle' | 'end' }> = {
   peninsula: { dx: 0, dy: 0, anchor: 'middle' },
-  balearic: { dx: 0, dy: 44, anchor: 'middle' },
+  balearic: { dx: 8, dy: 68, anchor: 'middle' },
   ceuta: { dx: -12, dy: 5, anchor: 'end' },
   melilla: { dx: 12, dy: 5, anchor: 'start' },
 };

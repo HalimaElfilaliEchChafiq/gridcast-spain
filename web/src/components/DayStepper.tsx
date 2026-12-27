@@ -1,6 +1,6 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 
-import { addDays } from '../lib/format';
+import { addDays, shortDay } from '../lib/format';
 import { useView } from '../lib/view';
 
 export function DayStepper() {
@@ -22,13 +22,18 @@ export function DayStepper() {
       >
         <ChevronLeft size={18} aria-hidden="true" />
       </button>
-      <label>
+      <label className="stepper-day">
         <span className="visually-hidden">Forecast day</span>
+        <span aria-hidden="true">{shortDay(day)}</span>
+        <CalendarDays size={16} aria-hidden="true" />
         <input
           type="date"
           value={day}
           min={first}
           max={last}
+          onClick={(event) => {
+            event.currentTarget.showPicker();
+          }}
           onChange={(event) => {
             const next = event.target.value;
             if (next >= first && next <= last) go(next);

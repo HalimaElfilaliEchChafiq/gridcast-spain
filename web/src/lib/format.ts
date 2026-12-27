@@ -87,6 +87,18 @@ export function shortDay(day: string): string {
   }).format(utcNoon(day));
 }
 
+/** A day as it stands under a chart, such as "Sun 20 Dec". */
+export function weekday(day: string): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  })
+    .format(utcNoon(day))
+    .replace(',', '');
+}
+
 export function clock(instant: string, timezone: string): string {
   return new Intl.DateTimeFormat('en-GB', {
     hour: '2-digit',

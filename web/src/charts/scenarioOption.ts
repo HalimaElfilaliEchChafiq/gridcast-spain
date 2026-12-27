@@ -62,8 +62,8 @@ export function scenarioOption(
       splitLine: { lineStyle: { color: token('line') } },
     },
     series: [
-      { ...base, data: data.base, lineStyle: { color: token('line-strong'), width: 2 } },
-      { ...base, data: data.changed, lineStyle: { color: token('forecast'), width: 3 } },
+      { ...base, data: data.base, lineStyle: { color: token('forecast'), width: 2 } },
+      { ...base, data: data.changed, lineStyle: { color: token('scenario'), width: 3 } },
     ],
   };
 }

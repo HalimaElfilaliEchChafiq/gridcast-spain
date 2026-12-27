@@ -35,10 +35,11 @@ function ScenarioChart({ data, timezone }: { data: Scenario; timezone: string })
 export function WhatIfPage() {
   const { zone, day, params, update } = useView();
   const change = Math.max(-LIMIT, Math.min(LIMIT, Number(params.get('warmer') ?? 0) || 0));
-  const holiday = params.get('holiday') === '1';
   const zones = useZones();
   const name = zones.data?.find((item) => item.key === zone)?.name ?? zone;
   const forecast = useForecast(zone, day);
+  const already = Boolean(forecast.data?.holiday);
+  const holiday = !already && params.get('holiday') === '1';
   const query = useQuery({
     queryKey: ['scenario', zone, day, change, holiday],
     queryFn: ({ signal }) =>
@@ -74,7 +75,13 @@ export function WhatIfPage() {
             }}
           >
             <Slider.Track className="slider-track">
-              <Slider.Range className="slider-range" />
+              <span
+                className="slider-fill"
+                style={{
+                  insetInlineStart: `${50 + (Math.min(change, 0) / LIMIT) * 50}%`,
+                  inlineSize: `${(Math.abs(change) / LIMIT) * 50}%`,
+                }}
+              />
             </Slider.Track>
             <Slider.Thumb
               className="slider-thumb"
@@ -84,6 +91,7 @@ export function WhatIfPage() {
           </Slider.Root>
           <span className="slider-ends">
             <span>8 {'\u00b0C'} colder</span>
+            <span>no change</span>
             <span>8 {'\u00b0C'} hotter</span>
           </span>
         </div>
@@ -91,14 +99,15 @@ export function WhatIfPage() {
           <Switch.Root
             id="holiday"
             className="switch"
-            checked={holiday}
+            checked={holiday || already}
+            disabled={already}
             onCheckedChange={(value) => {
               update({ holiday: value ? '1' : null });
             }}
           >
             <Switch.Thumb className="switch-thumb" />
           </Switch.Root>
-          Make it a public holiday
+          {already ? 'Already a public holiday' : 'Make it a public holiday'}
         </label>
         <button
           type="button"
@@ -126,7 +135,7 @@ export function WhatIfPage() {
                 label="Highest hour"
                 value={signed(data.peak_change, changeOf(Math.max(...data.changed)))}
                 unit="MW"
-                detail={`now ${megawatts(Math.max(...data.changed))} MW`}
+                detail={`from ${megawatts(Math.max(...data.base))} to ${megawatts(Math.max(...data.changed))} MW`}
               />
               <Figure
                 label="Energy over the day"
@@ -137,14 +146,14 @@ export function WhatIfPage() {
             <section className="chart-block">
               <div className="legend">
                 <span className="legend-item">
-                  <i className="swatch-line forecast" />
+                  <i className="swatch-line scenario" />
                   Scenario
                 </span>
                 <span className="legend-item">
-                  <i className="swatch-line muted" />
+                  <i className="swatch-line forecast" />
                   Forecast
                 </span>
-                <span className="tag">Model scenario, not an observation</span>
+                <span className="tag">Model scenario, ranges not recalculated</span>
               </div>
               <ScenarioChart data={data} timezone={forecast.data?.timezone ?? 'Europe/Madrid'} />
             </section>

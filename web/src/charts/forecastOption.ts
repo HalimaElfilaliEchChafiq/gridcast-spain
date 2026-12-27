@@ -1,7 +1,7 @@
 import type { EChartsCoreOption } from 'echarts/core';
 
 import type { DayForecast, HourPoint } from '../lib/api';
-import { clock, megawatts, percent } from '../lib/format';
+import { addDays, clock, megawatts, percent, weekday } from '../lib/format';
 import { reducedMotion, token } from '../lib/theme';
 
 export interface Layers {
@@ -30,13 +30,13 @@ function buildRows(day: DayForecast, previous: DayForecast | undefined): Row[] {
   const issued = new Date(day.issued_at).getTime();
   const before = (previous?.hours ?? []).map((point) => ({
     label: clock(point.ts, day.timezone),
-    dayLabel: 'Day before',
+    dayLabel: weekday(addDays(day.day, -1)),
     known: new Date(point.ts).getTime() < issued ? point.actual : null,
     point: null,
   }));
   const target = day.hours.map((point) => ({
     label: clock(point.ts, day.timezone),
-    dayLabel: 'Forecast day',
+    dayLabel: weekday(day.day),
     known: null,
     point,
   }));
@@ -122,8 +122,8 @@ export function forecastOption(
     animation: !reducedMotion(),
     animationDuration: 240,
     grid: [
-      { left: 64, right: 20, top: 34, bottom: 128 },
-      { left: 64, right: 20, height: 62, bottom: 34 },
+      { left: 64, right: 20, top: 34, bottom: 146 },
+      { left: 64, right: 20, height: 62, bottom: 52 },
     ],
     tooltip: {
       trigger: 'axis',
@@ -158,7 +158,12 @@ export function forecastOption(
             const at = Number((rows[index]?.label ?? '').slice(0, 2));
             return at % (compact ? 12 : 6) === 0;
           },
-          formatter: (index: string) => rows[Number(index)]?.label ?? '',
+          lineHeight: 18,
+          formatter: (index: string) => {
+            const row = rows[Number(index)];
+            if (!row) return '';
+            return row.label === '00:00' ? `${row.label}\n${row.dayLabel}` : row.label;
+          },
         },
       },
     ],
@@ -180,7 +185,7 @@ export function forecastOption(
       {
         type: 'value',
         gridIndex: 1,
-        name: 'Temperature, \u00b0C',
+        name: 'Temperature forecast, \u00b0C',
         nameTextStyle: { ...text, align: 'left', padding: [0, 0, -2, -52] },
         scale: true,
         splitNumber: 2,
@@ -202,7 +207,7 @@ export function forecastOption(
             animation: false,
             lineStyle: { color: token('issue'), width: 2, type: 'solid' },
             label: {
-              formatter: `Forecast issued ${issuedLabel}`,
+              formatter: compact ? `Issued ${issuedLabel}` : `Forecast issued ${issuedLabel}`,
               color: token('issue'),
               fontFamily: token('font-ui'),
               fontWeight: 600,

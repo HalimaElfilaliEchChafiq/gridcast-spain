@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router';
 
-import { megawatts, percent } from '../lib/format';
+import { megawatts, percent, shortDay } from '../lib/format';
 import { useOverview } from '../lib/queries';
 import { useView } from '../lib/view';
 import { Skeleton } from './States';
@@ -14,7 +14,7 @@ const ISLANDS = new Set([
   'la_gomera',
   'el_hierro',
 ]);
-const ZONE_PAGES = ['/forecast', '/backtest', '/what-if', '/data'];
+const ZONE_PAGES = ['/forecast', '/backtest', '/leaderboard', '/what-if', '/data'];
 
 /** Navigation and data in one: every system with the shape and peak of the chosen day. */
 export function SystemsBoard() {
@@ -27,7 +27,7 @@ export function SystemsBoard() {
     <nav className="board" aria-label="Electricity systems">
       <div className="board-head">
         <span>System</span>
-        <span>Peak, MW</span>
+        <span>Peak, MW{overview.data && `, ${shortDay(overview.data.day)}`}</span>
       </div>
       {overview.error && !overview.data && (
         <div className="board-note">
@@ -40,7 +40,7 @@ export function SystemsBoard() {
           {overview.data.zones.map((item) => {
             const next = new URLSearchParams(params);
             next.set('zone', item.key);
-            const active = pathname !== '/' && pathname !== '/leaderboard' && item.key === zone;
+            const active = pathname !== '/' && item.key === zone;
             return (
               <li key={item.key}>
                 <Link

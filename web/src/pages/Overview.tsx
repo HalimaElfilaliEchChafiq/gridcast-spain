@@ -1,3 +1,4 @@
+import { CalendarDays } from 'lucide-react';
 import { Link } from 'react-router';
 
 import { SpainMap } from '../charts/SpainMap';
@@ -32,6 +33,12 @@ export function OverviewPage() {
             <header className="page-head">
               <h1>{longDay(data.day)}</h1>
               <p>Forecast issued the day before at 10:00, Madrid time.</p>
+              {data.holiday && (
+                <p className="flag">
+                  <CalendarDays size={16} aria-hidden="true" />
+                  Public holiday: {data.holiday}
+                </p>
+              )}
             </header>
             <SpainMap zones={data.zones} />
             <aside className="overview-side">

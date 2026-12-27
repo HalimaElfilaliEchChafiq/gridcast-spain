@@ -4,8 +4,8 @@ import { heatStep, versusNormalColour } from './scales';
 
 it('gives a small difference the neutral colour', () => {
   expect(versusNormalColour(0.4)).toBe('var(--normal)');
-  expect(versusNormalColour(-9)).toBe('var(--below-3)');
-  expect(versusNormalColour(12)).toBe('var(--above-3)');
+  expect(versusNormalColour(-13)).toBe('var(--below-3)');
+  expect(versusNormalColour(13)).toBe('var(--above-3)');
 });
 
 it('spreads values over the six heat steps', () => {

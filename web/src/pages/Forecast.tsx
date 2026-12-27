@@ -162,9 +162,9 @@ export function ForecastPage() {
                 }
               />
               <Figure
-                label="Grid operator"
+                label="Grid operator error"
                 value={operatorError(data)}
-                detail="error, revised during the day"
+                detail="its curve is revised during the day"
               />
               <Figure
                 label="Same day last week"
