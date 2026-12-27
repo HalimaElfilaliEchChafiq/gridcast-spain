@@ -8,10 +8,7 @@ uncertainty.**
 [![License: MIT](https://img.shields.io/badge/license-MIT-1555b0)](LICENSE)
 ![Docker Compose](https://img.shields.io/badge/docker-compose-1555b0)
 
-[![Forecast and actual demand of one day, with the uncertainty band](docs/screenshots/zone-forecast.png)](https://halima-elfilali-portfolio.netlify.app/projects/gridcast)
-
-Watch the three-minute video on the
-[project page](https://halima-elfilali-portfolio.netlify.app/projects/gridcast).
+![Forecast and actual demand of one day, with the uncertainty band](docs/screenshots/zone-forecast.png)
 
 ## Results at a glance
 
@@ -71,6 +68,17 @@ whole year, one day at a time, with only the data that existed on each morning.
 ## Architecture
 
 ![Components, from the public data sources to the grid planner](docs/images/architecture.png)
+
+| Part | Technologies |
+|---|---|
+| Data pipeline and checks | Python 3.12, Polars, Pandera, HTTPX, `holidays` |
+| Storage | Parquet, DuckDB |
+| Models | LightGBM, scikit-learn, CatBoost, PyTorch with NeuralForecast (N-HiTS, TFT, GRU), Chronos-2, TimesFM 2.5, TiRex-2, StatsForecast |
+| Ensemble and ranges | NumPy, SciPy, conformal intervals |
+| API and daily refresh | FastAPI, Uvicorn, Pydantic, APScheduler |
+| Dashboard | React, TypeScript, Vite, ECharts, D3, Radix UI, TanStack Query |
+| Quality | pytest, Hypothesis, mypy, Ruff, Vitest, Playwright, axe, k6 |
+| Delivery | Docker Compose, uv, pnpm, GitHub Actions, gitleaks, Trivy |
 
 The orange zone is the most important rule: nothing published after the issue time gets in. Read more
 in [ARCHITECTURE.md](docs/ARCHITECTURE.md), or go straight to the decisions:
