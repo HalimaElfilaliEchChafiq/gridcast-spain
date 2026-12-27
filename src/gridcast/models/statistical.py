@@ -12,9 +12,12 @@ from statsforecast.models import MSTL, AutoETS
 from gridcast.models.sequence import Array, Window
 
 DAY, WEEK = 24, 168
+# Errors free, no trend, multiplicative season. Left free, the season is often dropped, and the
+# forecast becomes a flat line.
+ETS_FORM = "ZNM"
 _MODELS: dict[str, Callable[[], Any]] = {
     "mstl": lambda: MSTL(season_length=[DAY, WEEK]),
-    "ets": lambda: AutoETS(season_length=DAY, model="ZNZ"),
+    "ets": lambda: AutoETS(season_length=DAY, model=ETS_FORM),
 }
 _CONTEXT_WEEKS = {"mstl": 8, "ets": 3}
 

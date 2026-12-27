@@ -11,7 +11,7 @@ from gridcast.models.foundation import CONTEXT, TUNING_SETTINGS, Chronos2, Times
 from gridcast.models.neural import CONTEXT as NEURAL_CONTEXT
 from gridcast.models.neural import NeuralModel, describe
 from gridcast.models.sequence import SequenceModel, Series
-from gridcast.models.statistical import StatisticalModel
+from gridcast.models.statistical import ETS_FORM, StatisticalModel
 
 CHRONOS_CONTEXT = 1024
 STATISTICAL_CONTEXT = 1344
@@ -38,7 +38,9 @@ def _neural(kind: str) -> SequencePlan:
 
 SEQUENCE: Mapping[str, SequencePlan] = {
     "mstl": SequencePlan(_loaded_once(lambda: StatisticalModel("mstl")), STATISTICAL_CONTEXT, 28),
-    "ets": SequencePlan(_loaded_once(lambda: StatisticalModel("ets")), STATISTICAL_CONTEXT, 28),
+    "ets": SequencePlan(
+        _loaded_once(lambda: StatisticalModel("ets")), STATISTICAL_CONTEXT, 28, settings=ETS_FORM
+    ),
     "chronos2": SequencePlan(_loaded_once(Chronos2), CHRONOS_CONTEXT, 28, whole_history=True),
     "chronos2_tuned": SequencePlan(
         Chronos2.tuned, CHRONOS_CONTEXT, 182, earlier_builds=8, settings=TUNING_SETTINGS

@@ -74,7 +74,10 @@ def run_week_ahead(root: Path, first_day: date, period: Period) -> pl.DataFrame:
 
 
 def score_week_ahead(table: pl.DataFrame) -> pl.DataFrame:
-    """Return the daily error per zone for the forecast and the same day last week."""
+    """Return the daily error per zone, for the forecast and for the same day last week.
+
+    ``mae_ratio`` divides the two mean absolute errors over the same days.
+    """
     rows = []
     for (zone,), part in table.group_by("zone", maintain_order=True):
         actual = part["actual"].to_numpy()
@@ -85,7 +88,7 @@ def score_week_ahead(table: pl.DataFrame) -> pl.DataFrame:
                 "days": part.height,
                 "mape": mape(actual, model),
                 "naive_mape": mape(actual, naive),
-                "mase": float(np.abs(actual - model).mean() / np.abs(actual - naive).mean()),
+                "mae_ratio": float(np.abs(actual - model).mean() / np.abs(actual - naive).mean()),
             }
         )
     return pl.DataFrame(rows)

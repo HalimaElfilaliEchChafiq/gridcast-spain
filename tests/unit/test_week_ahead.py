@@ -27,7 +27,7 @@ def test_scores_compare_with_the_same_day_last_week() -> None:
     row = score_week_ahead(table).row(0, named=True)
     assert row["mape"] == pytest.approx(1.0)
     assert row["naive_mape"] == pytest.approx(10.0)
-    assert row["mase"] == pytest.approx(3 / 30)
+    assert row["mae_ratio"] == pytest.approx(3 / 30)
 
 
 def test_forecasts_are_issued_on_mondays() -> None:
