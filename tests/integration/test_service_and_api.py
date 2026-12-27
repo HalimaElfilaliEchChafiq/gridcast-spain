@@ -98,6 +98,9 @@ def test_backtest_breaks_the_error_down(client: TestClient) -> None:
     body = client.get("/api/backtest/national").json()
     assert len(body["heatmap"]) == 7 * 24
     assert sum(b["share"] for b in body["residuals"]) == pytest.approx(100)
+    board = client.get("/api/leaderboard").json()
+    [listed] = [r for r in board if r["model"] == body["model"] and r["zone"] == "national"]
+    assert body["mape"] == pytest.approx(listed["mape"], rel=1e-4)
     empty = client.get("/api/backtest/national", params={"model": "nothing"})
     assert empty.status_code == 404
 

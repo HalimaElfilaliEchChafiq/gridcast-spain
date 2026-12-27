@@ -946,7 +946,11 @@ button.legend-item:disabled {
   content: '';
   transform: skewX(-20deg);
 }
-.table-note {
+.table-note-narrow {
+  display: none;
+}
+.table-note,
+.table-note-narrow {
   margin-block-start: var(--space-3);
   max-inline-size: 90ch;
   color: var(--ink-3);
@@ -1322,8 +1326,12 @@ button.legend-item:disabled {
   .meter-track {
     display: none;
   }
-  .scores {
-    min-inline-size: 700px;
+  .scores :is(th, td):nth-child(n + 4),
+  .table-scroll + .table-note {
+    display: none;
+  }
+  .table-note-narrow {
+    display: block;
   }
   .scores :is(th, td) {
     padding-inline: var(--space-2);

@@ -593,8 +593,18 @@ export interface components {
              */
             versus_normal: number | null;
             /**
+             * Actual Peak
+             * @description Highest measured hour, once the day is complete
+             */
+            actual_peak: number | null;
+            /**
+             * Mape
+             * @description Error of this day, once it is complete
+             */
+            mape: number | null;
+            /**
              * Latest Mape
-             * @description Error of the newest day with complete demand
+             * @description Error of the newest complete day before it
              */
             latest_mape: number | null;
             /** Latest Day */

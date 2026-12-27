@@ -23,7 +23,7 @@ function againstEnsemble(score: ModelScore, final: ModelScore | undefined): Reac
   return (
     <>
       {signed((score.mae / final.mae - 1) * 100, percent)}
-      <small>{score.against_ensemble === 'unclear' ? 'may be chance' : 'significant'}</small>
+      {score.against_ensemble === 'unclear' && <small>may be chance</small>}
     </>
   );
 }
@@ -156,8 +156,11 @@ export function LeaderboardPage() {
             </div>
             <p className="table-note">
               The tick on each bar marks 1.00: the error of repeating last week, measured in the
-              year before the test. The last column compares the mean absolute error, with a
-              Diebold-Mariano test at 5%.
+              year before the test. The last column compares the mean absolute error. Differences
+              that chance could explain are marked, with a Diebold-Mariano test at 5%.
+            </p>
+            <p className="table-note-narrow">
+              MAPE is the mean error in percent. A wider screen shows five more measures.
             </p>
           </>
         )}

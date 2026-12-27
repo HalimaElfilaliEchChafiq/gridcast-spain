@@ -7,7 +7,16 @@ import { Figure } from '../components/Figure';
 import { Loaded, Skeleton } from '../components/States';
 import { useCompact } from '../lib/compact';
 import type { DayForecast } from '../lib/api';
-import { dayStatus, addDays, energy, hour, longDay, megawatts, percent } from '../lib/format';
+import {
+  dayStatus,
+  addDays,
+  energy,
+  hour,
+  hourSpan,
+  longDay,
+  megawatts,
+  percent,
+} from '../lib/format';
 import { useForecast, useZones } from '../lib/queries';
 import { useView } from '../lib/view';
 
@@ -158,7 +167,7 @@ export function ForecastPage() {
                 unit="MW"
                 detail={
                   peak &&
-                  `80% range ${megawatts(peak.q10)} to ${megawatts(peak.q90)}, hour from ${hour(data.peak_hour)}`
+                  `80% range ${megawatts(peak.q10)} to ${megawatts(peak.q90)}, ${hourSpan(data.peak_hour)}`
                 }
               />
               {reached ? (
@@ -166,7 +175,7 @@ export function ForecastPage() {
                   label="Actual peak"
                   value={megawatts(reached.actual)}
                   unit="MW"
-                  detail={`hour from ${hour(reached.hour)}`}
+                  detail={hourSpan(reached.hour)}
                 />
               ) : (
                 <Figure
@@ -193,9 +202,9 @@ export function ForecastPage() {
                 }
               />
               <Figure
-                label="Same hour last week"
+                label="Repeating last week"
                 value={data.naive_mape === null ? 'Pending' : percent(data.naive_mape, 2)}
-                detail="error if you repeat it"
+                detail="error of that simple guess"
               />
             </dl>
             <ForecastChart

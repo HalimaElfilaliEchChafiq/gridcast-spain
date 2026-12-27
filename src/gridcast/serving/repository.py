@@ -146,6 +146,8 @@ class Repository:
                     peak_hour=int(table["hour"][peak]),
                     energy=float(median.sum()),
                     versus_normal=(float(median.mean()) / normal - 1) * 100 if normal else None,
+                    actual_peak=_complete_peak(table),
+                    mape=_error(table, "q0.5"),
                     latest_mape=latest[1] if latest else None,
                     latest_day=latest[0] if latest else None,
                     shape=[round(float(v), 3) for v in median],
@@ -188,7 +190,11 @@ class Repository:
         return self.forecasts["model"].unique().sort().to_list()
 
     def backtest(self, zone_key: str, model: str, start: date, end: date) -> s.Backtest:
-        """Break the error of one model down by hour, weekday, season and holiday."""
+        """Break the error of one model down by hour, weekday, season and holiday.
+
+        Only the hours that every model covers count, as in the leaderboard, so that both give the
+        same average.
+        """
         table = (
             self.forecasts.filter(
                 pl.col("zone") == zone_key,
@@ -196,7 +202,7 @@ class Repository:
                 pl.col("day").is_between(start, end),
             )
             .join(self.hours, on=["zone", "ts"])
-            .drop_nulls("actual")
+            .filter("scored")
             .with_columns(error=(pl.col("q0.5") / pl.col("actual") - 1) * 100)
             .with_columns(size=pl.col("error").abs(), weekday=pl.col("day").dt.weekday() - 1)
         )
@@ -268,6 +274,14 @@ class Repository:
         return s.Quality(
             zone=zone, complete_days=complete, total_days=len(days), days=days, flagged=flagged
         )
+
+
+def _complete_peak(table: pl.DataFrame) -> float | None:
+    """Return the highest measured hour of a finished day."""
+    highest = table["actual"].max()
+    return (
+        float(highest) if isinstance(highest, float) and not table["actual"].null_count() else None
+    )
 
 
 def _error(table: pl.DataFrame, column: str) -> float | None:

@@ -1282,6 +1282,30 @@
             "title": "Versus Normal",
             "description": "Forecast energy against the seasonal normal, percent; needs a year of history"
           },
+          "actual_peak": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Peak",
+            "description": "Highest measured hour, once the day is complete"
+          },
+          "mape": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mape",
+            "description": "Error of this day, once it is complete"
+          },
           "latest_mape": {
             "anyOf": [
               {
@@ -1292,7 +1316,7 @@
               }
             ],
             "title": "Latest Mape",
-            "description": "Error of the newest day with complete demand"
+            "description": "Error of the newest complete day before it"
           },
           "latest_day": {
             "anyOf": [
@@ -1324,6 +1348,8 @@
           "peak_hour",
           "energy",
           "versus_normal",
+          "actual_peak",
+          "mape",
           "latest_mape",
           "latest_day",
           "shape"

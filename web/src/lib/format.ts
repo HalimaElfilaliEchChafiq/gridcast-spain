@@ -52,6 +52,11 @@ export function hour(value: number): string {
   return `${String(value).padStart(2, '0')}:00`;
 }
 
+/** "20:00 to 21:00": demand is an average over the hour. */
+export function hourSpan(value: number): string {
+  return `${hour(value)} to ${hour((value + 1) % 24)}`;
+}
+
 function utcNoon(day: string): Date {
   return new Date(`${day}T12:00:00Z`);
 }

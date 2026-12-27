@@ -4,10 +4,11 @@ import { Link } from 'react-router';
 import { SpainMap } from '../charts/SpainMap';
 import { Figure } from '../components/Figure';
 import { Loaded, Skeleton } from '../components/States';
+import type { ZoneOverview } from '../lib/api';
 import {
   dayStatus,
   energy,
-  hour,
+  hourSpan,
   longDay,
   megawatts,
   percent,
@@ -18,6 +19,28 @@ import { useOverview, useZones } from '../lib/queries';
 import { useView } from '../lib/view';
 
 const MAIN_SYSTEMS = new Set(['peninsula', 'balearic', 'canary', 'ceuta', 'melilla']);
+
+function byDifference(a: ZoneOverview, b: ZoneOverview): number {
+  return Math.abs(b.versus_normal ?? 0) - Math.abs(a.versus_normal ?? 0);
+}
+
+/** The error of the day itself when it is over, otherwise that of the newest finished day. */
+function LatestError({ zone, average }: { zone: ZoneOverview; average: number | undefined }) {
+  const finished = zone.mape !== null;
+  const error = zone.mape ?? zone.latest_mape;
+  const details = [
+    finished && zone.actual_peak !== null && `actual peak ${megawatts(zone.actual_peak)} MW`,
+    !finished && zone.latest_day && shortDay(zone.latest_day),
+    average !== undefined && `average of the test year ${percent(average)}`,
+  ];
+  return (
+    <Figure
+      label={finished ? 'Error on this day' : 'Error the day before'}
+      value={error === null ? 'Pending' : percent(error)}
+      detail={details.filter(Boolean).join(', ')}
+    />
+  );
+}
 
 export function OverviewPage() {
   const { day, params } = useView();
@@ -31,10 +54,10 @@ export function OverviewPage() {
         const total = national && energy(national.energy);
         const ranked = data.zones
           .filter((zone) => MAIN_SYSTEMS.has(zone.key) && zone.versus_normal !== null)
-          .sort((a, b) => Math.abs(b.versus_normal ?? 0) - Math.abs(a.versus_normal ?? 0));
-        const islands = data.zones.filter(
-          (zone) => !MAIN_SYSTEMS.has(zone.key) && zone.key !== 'national',
-        );
+          .sort(byDifference);
+        const islands = data.zones
+          .filter((zone) => !MAIN_SYSTEMS.has(zone.key) && zone.key !== 'national')
+          .sort(byDifference);
         const link = (zone: string) => {
           const next = new URLSearchParams(params);
           next.set('zone', zone);
@@ -66,7 +89,7 @@ export function OverviewPage() {
                       label="Peak demand"
                       value={megawatts(national.peak)}
                       unit="MW"
-                      detail={`80% range ${megawatts(national.peak_low)} to ${megawatts(national.peak_high)}, hour from ${hour(national.peak_hour)}`}
+                      detail={`80% range ${megawatts(national.peak_low)} to ${megawatts(national.peak_high)}, ${hourSpan(national.peak_hour)}`}
                     />
                     <Figure
                       label="Energy over the day"
@@ -78,18 +101,7 @@ export function OverviewPage() {
                           : `${versusNormal(national.versus_normal)} against the seasonal normal`
                       }
                     />
-                    <Figure
-                      label="Error the day before"
-                      value={
-                        national.latest_mape === null ? 'Pending' : percent(national.latest_mape)
-                      }
-                      detail={[
-                        national.latest_day && shortDay(national.latest_day),
-                        score && `average of the test year ${percent(score.mape)}`,
-                      ]
-                        .filter(Boolean)
-                        .join(', ')}
-                    />
+                    <LatestError zone={national} average={score?.mape} />
                   </dl>
                 </section>
               )}

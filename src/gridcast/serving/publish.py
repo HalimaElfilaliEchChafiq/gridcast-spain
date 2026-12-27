@@ -303,11 +303,15 @@ def publish(
     actuals = drop_frozen_values(features.select("zone", "ts", "day", TARGET), TARGET)
     within = pl.col("day").is_between(first, last)
     known = {n: t for n, t in forecasts.items() if n != OPERATOR}
+    common = on_common_hours(forecasts, actuals, period)[FINAL_MODEL]
+    hours = hours_table(root, forecasts[NAIVE_MODEL], first, last)
     tables = {
         "forecasts": pl.concat(
             _forecast_table(name, table.filter(within)) for name, table in known.items()
         ),
-        "hours": hours_table(root, forecasts[NAIVE_MODEL], first, last),
+        "hours": hours.join(
+            common.select("zone", "ts", scored=pl.lit(True)), on=["zone", "ts"], how="left"
+        ).with_columns(pl.col("scored").fill_null(False)),
         "scores": score_table(forecasts, actuals, period),
         "normals": normals_table(root, first),
         "quality": quality_table(root),

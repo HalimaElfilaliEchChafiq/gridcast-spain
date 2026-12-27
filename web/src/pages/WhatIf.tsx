@@ -10,7 +10,7 @@ import { Figure } from '../components/Figure';
 import { Loaded, Skeleton } from '../components/States';
 import { useCompact } from '../lib/compact';
 import { api, type DayForecast, type Scenario } from '../lib/api';
-import { changeOf, clock, longDay, megawatts, percent, signed } from '../lib/format';
+import { changeOf, clock, hourSpan, longDay, megawatts, percent, signed } from '../lib/format';
 import { sameZone, useForecast, useZones } from '../lib/queries';
 import { useView } from '../lib/view';
 
@@ -109,7 +109,7 @@ export function WhatIfPage() {
           <span className="slider-ends">
             <span>8 {'\u00b0C'} colder</span>
             <span>no change</span>
-            <span>8 {'\u00b0C'} hotter</span>
+            <span>8 {'\u00b0C'} warmer</span>
           </span>
         </div>
         {already ? (
@@ -151,6 +151,7 @@ export function WhatIfPage() {
           const moves = data.changed.map((value, i) => value - (data.base[i] ?? value));
           const largest = moves.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a), 0);
           const warmth = mean(forecast.data?.hours.map((point) => point.temperature) ?? []);
+          const peakAt = (values: number[]) => at(values.indexOf(Math.max(...values)));
           const evening = data.changed.filter((_, i) => at(i) >= '18:00' && at(i) <= '22:00');
           return (
             <>
@@ -161,12 +162,20 @@ export function WhatIfPage() {
                   unit="MW"
                   detail={`to ${megawatts(Math.max(...evening))} MW, between 18:00 and 23:00`}
                 />
-                <Figure
-                  label="Largest change in an hour"
-                  value={signed(largest, changeOf(Math.max(...data.changed)))}
-                  unit="MW"
-                  detail={largest === 0 ? 'no change' : `hour from ${at(moves.indexOf(largest))}`}
-                />
+                {Math.round(largest) === Math.round(data.evening_peak_change) ? (
+                  <Figure
+                    label="Peak hour"
+                    value={peakAt(data.changed)}
+                    detail={`${peakAt(data.base)} in the forecast`}
+                  />
+                ) : (
+                  <Figure
+                    label="Largest change in an hour"
+                    value={signed(largest, changeOf(Math.max(...data.changed)))}
+                    unit="MW"
+                    detail={hourSpan(Number(at(moves.indexOf(largest)).slice(0, 2)))}
+                  />
+                )}
                 <Figure
                   label="Energy over the day"
                   value={signed(data.energy_change, percent)}
