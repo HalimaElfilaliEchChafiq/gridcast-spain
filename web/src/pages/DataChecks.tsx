@@ -12,7 +12,7 @@ const STATUS = {
   short: '23-hour day, complete',
   long: '25-hour day, complete',
   abnormal: 'flagged, not used for training',
-  incomplete: 'hours missing at the source, left empty',
+  incomplete: 'hours missing or frozen at the source, left empty',
 } as const;
 const MADRID = 'Europe/Madrid';
 /** The end of a period is the first instant after it. */

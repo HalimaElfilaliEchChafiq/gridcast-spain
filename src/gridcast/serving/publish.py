@@ -12,6 +12,7 @@ from gridcast.backtest.metrics import QUANTILE_COLUMNS
 from gridcast.backtest.protocol import Period, training_window
 from gridcast.backtest.score import compare, score
 from gridcast.data.abnormal import mask_expression
+from gridcast.data.contracts import drop_frozen_values
 from gridcast.data.store import Store
 from gridcast.features.build import TARGET, past_weather
 from gridcast.models.tabular import GradientBoosting
@@ -162,7 +163,9 @@ def hours_table(root: Path, naive: pl.DataFrame, first: date, last: date) -> pl.
         ).select("zone", "ts", "day", hour=pl.col("hour").cast(pl.Int64), naive="q0.5")
         if rows.is_empty():
             continue
-        actual = store.read_series("demand", zone.key).select("ts", actual="value")
+        actual = drop_frozen_values(store.read_series("demand", zone.key)).select(
+            "ts", actual="value"
+        )
         try:
             operator = store.read_series("operator_forecast", zone.key).select(
                 "ts", operator="value"
@@ -243,7 +246,7 @@ def quality_table(root: Path) -> pl.DataFrame:
     parts = []
     for zone in ZONES.values():
         try:
-            series = store.read_series("demand", zone.key)
+            series = drop_frozen_values(store.read_series("demand", zone.key))
         except FileNotFoundError:
             continue
         local = pl.col("ts").dt.convert_time_zone(zone.timezone).dt.date()
@@ -296,7 +299,8 @@ def publish(
     first, last = final["day"].min(), final["day"].max()
     if not isinstance(first, date) or not isinstance(last, date):
         raise RuntimeError("There is no final forecast to publish")
-    actuals = features.select("zone", "ts", "day", TARGET)
+    # A frozen meter is not a measurement, so no model is scored on it.
+    actuals = drop_frozen_values(features.select("zone", "ts", "day", TARGET), TARGET)
     within = pl.col("day").is_between(first, last)
     known = {n: t for n, t in forecasts.items() if n != OPERATOR}
     tables = {

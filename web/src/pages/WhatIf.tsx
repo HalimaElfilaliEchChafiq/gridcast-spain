@@ -17,7 +17,8 @@ import { useView } from '../lib/view';
 const LIMIT = 8;
 
 function degrees(value: number): string {
-  return signed(value, (v) => `${v.toFixed(1)} \u00b0C`);
+  const text = (v: number) => `${v.toFixed(1)} \u00b0C`;
+  return value === 0 ? text(0) : signed(value, text);
 }
 
 function mean(values: (number | null)[]): number | null {

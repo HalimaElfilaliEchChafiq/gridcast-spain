@@ -18,6 +18,8 @@ HIGHEST_DEMAND: Mapping[str, float] = {
     "la_gomera": 80, "el_hierro": 55, "ceuta": 60, "melilla": 70,
 }  # fmt: skip
 
+FROZEN_HOURS = 4
+
 
 def demand_contract(zone: str) -> pa.DataFrameSchema:
     """Return the rules for the hourly demand of one system."""
@@ -40,6 +42,25 @@ def drop_impossible_values(frame: pl.DataFrame, zone: str) -> pl.DataFrame:
     are telemetry gaps. They become missing hours that the completeness report lists.
     """
     return frame.filter((pl.col("value") > 0) | mask_expression(zone))
+
+
+def drop_frozen_values(frame: pl.DataFrame, column: str = "value") -> pl.DataFrame:
+    """Remove hours in which the meter repeats one value for ``FROZEN_HOURS`` hours or more.
+
+    Hourly averages of a living system never repeat exactly. ``frame`` holds one zone, or several
+    with a ``zone`` column. Hours without a value are kept as they are.
+    """
+    zone = ["zone"] if "zone" in frame.columns else []
+    starts = pl.any_horizontal(
+        pl.col(column, *zone).ne_missing(pl.col(column, *zone).shift()),
+        pl.col("ts").diff() != pl.duration(hours=1),
+    )
+    return (
+        frame.sort(*zone, "ts")
+        .with_columns(_run=starts.fill_null(True).cum_sum())
+        .filter(pl.col(column).is_null() | (pl.len().over("_run") < FROZEN_HOURS))
+        .drop("_run")
+    )
 
 
 def completeness(frame: pl.DataFrame, zone: Zone, start: date, end: date) -> dict[str, Any]:

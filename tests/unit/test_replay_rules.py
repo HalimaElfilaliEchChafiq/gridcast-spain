@@ -9,7 +9,7 @@ from pandera.errors import SchemaError, SchemaErrors
 
 from gridcast.backtest.protocol import Period
 from gridcast.backtest.run import run_tabular
-from gridcast.data.contracts import demand_contract
+from gridcast.data.contracts import demand_contract, drop_frozen_values
 from gridcast.data.curves import CurveServiceError, parse_payload
 from gridcast.features.build import TARGET, build_features, expected_change, zone_weather
 from gridcast.serving.publish import NAIVE_MODEL, OPERATOR, on_common_hours
@@ -125,3 +125,22 @@ def test_demand_outside_the_range_of_its_system_is_refused(zone: str, value: flo
 def test_an_unreadable_answer_is_a_service_error(text: str) -> None:
     with pytest.raises(CurveServiceError):
         parse_payload(text, "dem")
+
+
+def test_a_frozen_meter_counts_as_missing() -> None:
+    first = datetime(2026, 7, 7, tzinfo=UTC)
+    ts = pl.datetime_range(first, first + timedelta(hours=11), "1h", eager=True)
+    values = [30.0, 31.0, 27.4, 27.4, 27.4, 27.4, 29.0, 28.0, 28.0, 28.0, None, 33.0]
+    one = pl.DataFrame({"ts": ts, "value": values})
+    kept = drop_frozen_values(one)["value"].to_list()
+    assert kept == [30.0, 31.0, 29.0, 28.0, 28.0, 28.0, None, 33.0]
+    both = pl.concat([one.with_columns(zone=pl.lit(z)) for z in ("ceuta", "melilla")])
+    assert drop_frozen_values(both)["value"].to_list() == kept * 2
+
+
+def test_equal_values_with_a_gap_between_them_are_not_frozen() -> None:
+    hours = [0, 1, 2, 5, 6]
+    frame = pl.DataFrame(
+        {"ts": [datetime(2026, 7, 7, h, tzinfo=UTC) for h in hours], "value": 28.0}
+    )
+    assert drop_frozen_values(frame).height == len(hours)
