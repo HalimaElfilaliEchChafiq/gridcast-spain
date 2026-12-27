@@ -46,7 +46,7 @@ _COMMON: dict[str, Any] = {
 _SPECIFIC: dict[str, tuple[type, dict[str, Any]]] = {
     "gru": (GRU, {"encoder_hidden_size": 192, "decoder_hidden_size": 192, "encoder_n_layers": 2}),
     "nhits": (NHITS, {"mlp_units": 3 * [[512, 512]], "dropout_prob_theta": 0.1}),
-    "tft": (TFT, {"hidden_size": 96, "n_head": 4, "windows_batch_size": 256}),
+    "tft": (TFT, {"hidden_size": 64, "n_head": 4, "windows_batch_size": 128}),
 }
 
 

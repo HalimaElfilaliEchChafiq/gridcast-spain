@@ -28,7 +28,9 @@ function HeatMap({ data }: { data: Backtest }) {
   const cell =
     data.heatmap.find((c) => c.weekday === focus.weekday && c.hour === focus.hour) ?? worst;
   return (
-    <section className="heat-block">
+    // On a phone the grid scrolls sideways, and only a focusable area scrolls with the keyboard.
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+    <section className="heat-block" aria-label="Error by weekday and hour" tabIndex={0}>
       <div className="section-head">
         <h2>Error by weekday and hour</h2>
         <p aria-live="polite">

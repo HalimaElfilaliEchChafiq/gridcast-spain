@@ -77,6 +77,7 @@ test('the leaderboard sorts by any column', async ({ page }) => {
 
 test('the palette opens with the keyboard', async ({ page }, info) => {
   await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await page.keyboard.press('Control+k');
   await page.getByPlaceholder('Search systems and pages').fill('balearic');
   await page.keyboard.press('Enter');
