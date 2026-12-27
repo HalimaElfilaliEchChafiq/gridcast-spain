@@ -73,10 +73,7 @@ class Store:
         """Run SQL over the demand series exposed as the view ``demand``."""
         with duckdb.connect() as connection:
             glob = (self.root / "demand" / "*" / "*" / "part.parquet").as_posix()
-            connection.execute(
-                "CREATE VIEW demand AS SELECT * FROM "  # noqa: S608 - path from configuration
-                f"read_parquet('{glob}', hive_partitioning = true)"
-            )
+            connection.read_parquet(glob, hive_partitioning=True).create_view("demand")
             result = pl.from_arrow(connection.sql(sql).to_arrow_table())
             return result if isinstance(result, pl.DataFrame) else result.to_frame()
 

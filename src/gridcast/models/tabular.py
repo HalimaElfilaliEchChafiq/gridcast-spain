@@ -119,7 +119,8 @@ class GradientBoosting:
         usable = train.filter(pl.col(REFERENCE).is_not_nan() & (pl.col(TARGET) > 0))
         matrix = self._matrix(usable)
         newest = usable["day"].max()
-        assert isinstance(newest, date)  # noqa: S101 - narrows the polars scalar type
+        if not isinstance(newest, date):
+            raise TypeError("There are no rows to learn from")
         data = lgb.Dataset(
             matrix.to_numpy(),
             relative_target(usable),
