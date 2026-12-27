@@ -1,8 +1,10 @@
 """Command line entry point."""
 
+import logging
 from datetime import date, datetime, timedelta
 from typing import Annotated
 
+import structlog
 import typer
 import uvicorn
 
@@ -15,6 +17,13 @@ from gridcast.zones import ZONES
 app = typer.Typer(no_args_is_help=True, add_completion=False)
 HISTORY_START = "2018-01-01"
 FORECAST_HISTORY_START = "2024-01-01"
+
+
+@app.callback()
+def configure() -> None:
+    """Forecast Spanish electricity demand one day ahead."""
+    level = logging.getLevelNamesMapping()[get_settings().log_level.upper()]
+    structlog.configure(wrapper_class=structlog.make_filtering_bound_logger(level))
 
 
 def _day(value: str) -> date:

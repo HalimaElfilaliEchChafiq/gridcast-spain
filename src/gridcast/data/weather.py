@@ -33,6 +33,7 @@ VARIABLES = (
     "wind_speed_10m",
     "cloud_cover",
 )
+LONG_RANGE = ("temperature_2m", "shortwave_radiation")
 MAX_LEAD_DAYS = 7
 PAUSE_SECONDS = 1.0
 
@@ -111,7 +112,7 @@ class WeatherClient:
     def archived_forecast(self, city: City, start: date, end: date) -> pl.DataFrame:
         """Return archived forecasts for ``[start, end)`` in long form, one row per lead time."""
         short = [f"{v}_previous_day{k}" for k in (1, 2) for v in VARIABLES]
-        long = [f"temperature_2m_previous_day{k}" for k in range(3, MAX_LEAD_DAYS + 1)]
+        long = [f"{v}_previous_day{k}" for k in range(3, MAX_LEAD_DAYS + 1) for v in LONG_RANGE]
         wide = self._hourly(PREVIOUS_RUNS_URL, city, start, end, short).join(
             self._hourly(PREVIOUS_RUNS_URL, city, start, end, long), on="ts"
         )

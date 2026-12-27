@@ -19,6 +19,7 @@ FINAL_MODEL = "ensemble"
 NAIVE_MODEL = "seasonal_naive_week"
 API_QUANTILES = ("q025", "q10", "q25", "q50", "q75", "q90", "q975")
 NORMAL_REACH_DAYS = 14
+PUBLISH_MARKER = "published.txt"
 RESIDUAL_LIMIT = 10.0
 RESIDUAL_BINS = 41
 SEASONS = {
@@ -40,7 +41,7 @@ class NotPublishedError(LookupError):
 
 @dataclass
 class Repository:
-    """Tables written by ``gridcast publish``."""
+    """Tables written by ``gridcast backtest``."""
 
     root: Path
     forecasts: pl.DataFrame = field(init=False)
@@ -53,7 +54,7 @@ class Repository:
         if not (self.root / "forecasts.parquet").exists():
             raise FileNotFoundError(
                 f"No published forecasts in {self.root}. Run `gridcast sample` for the quick "
-                "option or `gridcast publish` after a backtest."
+                "option or `gridcast backtest` for the whole history."
             )
         for name in ("forecasts", "hours", "scores", "normals", "quality"):
             setattr(self, name, pl.read_parquet(self.root / f"{name}.parquet"))
@@ -247,7 +248,17 @@ def _abnormal_reason(zone: str, hours: list[datetime]) -> str | None:
     return None
 
 
+def published_at(root: Path) -> int:
+    """Return a stamp that changes when new forecasts are published."""
+    marker = root / PUBLISH_MARKER
+    return marker.stat().st_mtime_ns if marker.exists() else 0
+
+
 @lru_cache(maxsize=1)
-def open_repository(root: Path) -> Repository:
-    """Return the shared repository for ``root``."""
+def _load(root: Path, _stamp: int) -> Repository:
     return Repository(root)
+
+
+def open_repository(root: Path) -> Repository:
+    """Return the shared repository; it is read again after every publication."""
+    return _load(root, published_at(root))

@@ -15,7 +15,12 @@ from gridcast.data.abnormal import mask_expression
 from gridcast.data.store import Store
 from gridcast.features.build import TARGET, past_weather
 from gridcast.models.tabular import GradientBoosting
-from gridcast.serving.repository import FINAL_MODEL, NAIVE_MODEL, NORMAL_REACH_DAYS
+from gridcast.serving.repository import (
+    FINAL_MODEL,
+    NAIVE_MODEL,
+    NORMAL_REACH_DAYS,
+    PUBLISH_MARKER,
+)
 from gridcast.timeutil import date_range, expected_hours
 from gridcast.zones import ZONES
 
@@ -242,4 +247,6 @@ def publish(
         partial = target / f"{name}.tmp"
         table.write_parquet(partial, compression="zstd")
         partial.replace(target / f"{name}.parquet")
+    # Written last: running services read the tables again when this file changes.
+    (target / PUBLISH_MARKER).write_text(str(last), encoding="utf-8")
     return target

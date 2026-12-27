@@ -38,11 +38,11 @@ CARDS = {
     ),
 }
 CONTEXT = 2048
-TUNING_CONTEXT = 1024
-TUNING_HORIZON = 41
+TUNING_CONTEXT = 672
+TUNING_HORIZON = 40
 TUNING_RATE = 1e-5
-TUNING_STEPS = 1000
-TUNING_BATCH = 100
+TUNING_STEPS = 1200
+TUNING_BATCH = 60
 MEDIAN = 0.5
 
 
@@ -120,6 +120,7 @@ class Chronos2:
                 learning_rate=TUNING_RATE,
                 num_steps=TUNING_STEPS,
                 batch_size=TUNING_BATCH,
+                bf16=torch.cuda.is_available(),
                 output_dir=folder,
                 remove_printer_callback=True,
                 disable_tqdm=True,
@@ -195,8 +196,9 @@ class TiRex2:
             batch = [
                 TimeseriesType(
                     target=torch.from_numpy(windows[i].context.copy())[None],
-                    past_covariates=torch.from_numpy(windows[i].past_covariates.T.copy()),
-                    future_covariates=torch.from_numpy(windows[i].future_covariates.T.copy()),
+                    future_covariates=torch.from_numpy(
+                        np.vstack([windows[i].past_covariates, windows[i].future_covariates]).T
+                    ),
                 )
                 for i in index
             ]

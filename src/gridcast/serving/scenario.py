@@ -74,7 +74,7 @@ class ScenarioEngine:
 
     @classmethod
     def load(cls, root: Path) -> "ScenarioEngine":
-        """Read the model and inputs written by ``gridcast publish``."""
+        """Read the model and inputs written by ``gridcast backtest``."""
         booster = lgb.Booster(model_file=str(root / "scenario_model.txt"))
         table = pl.read_parquet(root / "scenario_rows.parquet").sort("zone", "ts")
         rows = {

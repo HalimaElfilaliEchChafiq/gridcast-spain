@@ -1,0 +1,168 @@
+"""From stored data to published forecasts to HTTP answers."""
+
+import time
+from collections.abc import Iterator
+from datetime import date, timedelta
+
+import numpy as np
+import polars as pl
+import pytest
+from fastapi.testclient import TestClient
+
+from gridcast import scheduler, service
+from gridcast.serving import api
+from gridcast.serving.repository import PUBLISH_MARKER, open_repository
+from gridcast.settings import Settings
+from tests.conftest import LAST_FORECAST, SIZES, TODAY
+
+
+@pytest.fixture
+def client(published: Settings, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
+    monkeypatch.setattr(api, "get_settings", lambda: published)
+    with TestClient(api.app) as session:
+        yield session
+
+
+def test_health_names_the_newest_forecast(client: TestClient) -> None:
+    answer = client.get("/api/health")
+    assert answer.json() == {"status": "ok", "newest_day": str(LAST_FORECAST)}
+    assert answer.headers["X-Content-Type-Options"] == "nosniff"
+
+
+def test_a_missing_publication_is_explained(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(api, "get_settings", lambda: Settings(data_dir=tmp_path, _env_file=None))
+    answer = TestClient(api.app).get("/api/health")
+    assert answer.status_code == 503
+    assert "gridcast sample" in answer.json()["detail"]
+
+
+def test_tomorrow_has_a_forecast_with_ordered_intervals_and_no_actuals(client: TestClient) -> None:
+    body = client.get("/api/forecast/national").json()
+    assert body["day"] == str(LAST_FORECAST)
+    assert body["issued_at"].startswith(str(TODAY))
+    assert len(body["hours"]) == 24
+    for hour in body["hours"]:
+        bands = [hour[q] for q in ("q025", "q10", "q25", "q50", "q75", "q90", "q975")]
+        assert bands == sorted(bands)
+        assert hour["actual"] is None
+    assert body["mape"] is None
+
+
+def test_a_past_day_is_scored_against_what_happened(client: TestClient) -> None:
+    day = str(TODAY - timedelta(days=3))
+    body = client.get("/api/forecast/tenerife", params={"day": day}).json()
+    actual = np.array([h["actual"] for h in body["hours"]])
+    median = np.array([h["q50"] for h in body["hours"]])
+    assert body["mape"] == pytest.approx(np.mean(np.abs(median / actual - 1)) * 100, abs=0.01)
+    assert body["mape"] < 3
+    assert body["operator_mape"] == pytest.approx(1, abs=0.05)
+    assert body["timezone"] == "Atlantic/Canary"
+
+
+def test_unknown_zone_and_day_answer_404(client: TestClient) -> None:
+    assert client.get("/api/forecast/atlantis").status_code == 404
+    answer = client.get("/api/forecast/national", params={"day": "2001-01-01"})
+    assert answer.status_code == 404
+    assert "2001-01-01" in answer.json()["detail"]
+
+
+def test_overview_lists_every_published_system(client: TestClient) -> None:
+    body = client.get("/api/overview").json()
+    assert {z["key"] for z in body["zones"]} == set(SIZES)
+    for zone in body["zones"]:
+        assert abs(zone["versus_normal"]) < 30
+        assert zone["peak"] == pytest.approx(max(zone["shape"]), rel=0.01)
+
+
+def test_leaderboard_ranks_the_ensemble_ahead_of_the_simple_guess(client: TestClient) -> None:
+    rows = client.get("/api/leaderboard").json()
+    mase = {(r["zone"], r["model"]): r["mase"] for r in rows}
+    for zone in SIZES:
+        assert mase[zone, "ensemble"] < mase[zone, "seasonal_naive_week"]
+    assert set(client.get("/api/models").json()) >= {"ensemble", "ridge", "lightgbm"}
+
+
+def test_backtest_breaks_the_error_down(client: TestClient) -> None:
+    body = client.get("/api/backtest/national").json()
+    assert len(body["heatmap"]) == 7 * 24
+    assert sum(b["share"] for b in body["residuals"]) == pytest.approx(100)
+    empty = client.get("/api/backtest/national", params={"model": "nothing"})
+    assert empty.status_code == 404
+
+
+def test_quality_counts_the_hours_of_the_clock_change(client: TestClient) -> None:
+    days = {d["day"]: d for d in client.get("/api/quality/national").json()["days"]}
+    assert days["2025-10-26"]["status"] == "long"
+    assert days["2025-10-26"]["hours"] == 25
+    assert days[str(TODAY)]["status"] == "incomplete"
+
+
+def test_a_scenario_without_changes_returns_the_forecast(client: TestClient) -> None:
+    question = {"zone": "national", "day": str(LAST_FORECAST)}
+    began = time.perf_counter()
+    body = client.post("/api/scenario", json=question).json()
+    assert time.perf_counter() - began < 1
+    assert body["changed"] == pytest.approx(body["base"])
+    assert body["peak_change"] == pytest.approx(0)
+    too_hot = client.post("/api/scenario", json={**question, "temperature_change": 40})
+    assert too_hot.status_code == 422
+    missing = client.post("/api/scenario", json={**question, "day": "2001-01-01"})
+    assert missing.status_code == 404
+
+
+def test_new_forecasts_are_served_without_a_restart(published: Settings) -> None:
+    folder = published.data_dir / "app"
+    before = open_repository(folder)
+    assert open_repository(folder) is before
+    marker = folder / PUBLISH_MARKER
+    time.sleep(0.02)
+    marker.write_text(marker.read_text(encoding="utf-8"), encoding="utf-8")
+    assert open_repository(folder) is not before
+
+
+def test_ensemble_weights_sum_to_one(published: Settings) -> None:
+    weights = pl.read_parquet(published.data_dir / "ensemble_weights.parquet")
+    totals = weights.select(pl.sum_horizontal("ridge", "lightgbm")).to_series()
+    assert totals.to_numpy() == pytest.approx(1)
+
+
+def test_the_dashboard_opens_for_page_addresses_only(tmp_path) -> None:
+    (tmp_path / "index.html").write_text("<title>GridCast</title>", encoding="utf-8")
+    target = api.FastAPI()
+    api.mount_dashboard(target, tmp_path)
+    client = TestClient(target)
+    assert client.get("/leaderboard").text == "<title>GridCast</title>"
+    assert client.get("/missing.js").status_code == 404
+    assert client.get("/api/missing").status_code == 404
+
+
+def test_scope_follows_the_stored_history(published: Settings) -> None:
+    assert service.current_scope(published, TODAY) == service.sample_scope(TODAY)
+    assert service.is_published(published)
+
+
+def test_daily_job_runs_after_the_issue_time_and_survives_a_failure(monkeypatch) -> None:
+    job = scheduler.build_scheduler().get_jobs()[0]
+    fields = {f.name: str(f) for f in job.trigger.fields}
+    assert (fields["hour"], fields["minute"]) == ("10", "5")
+    calls = []
+
+    def broken(*_: object) -> None:
+        calls.append(1)
+        raise RuntimeError("the network is down")
+
+    monkeypatch.setattr(service, "current_scope", broken)
+    scheduler.daily_job()
+    assert calls == [1]
+
+
+def test_refresh_downloads_recent_days_and_forecasts_tomorrow(monkeypatch) -> None:
+    seen = {}
+    monkeypatch.setattr(service, "download", lambda _s, start, today: seen.update(a=(start, today)))
+    monkeypatch.setattr(
+        service, "forecast_and_publish", lambda _s, _scope, last: seen.update(last=last)
+    )
+    service.refresh(Settings(_env_file=None), service.sample_scope(date.today()))
+    start, today = seen["a"]
+    assert (today - start).days == service.REFRESH_DAYS
+    assert seen["last"] == today + timedelta(days=1)

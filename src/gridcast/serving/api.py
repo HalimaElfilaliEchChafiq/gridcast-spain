@@ -15,7 +15,12 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import Scope
 
 from gridcast.serving import schemas as s
-from gridcast.serving.repository import NotPublishedError, Repository, open_repository
+from gridcast.serving.repository import (
+    NotPublishedError,
+    Repository,
+    open_repository,
+    published_at,
+)
 from gridcast.serving.scenario import ScenarioEngine
 from gridcast.settings import get_settings
 from gridcast.zones import ZONES
@@ -49,13 +54,13 @@ def repository() -> Repository:
 
 
 @lru_cache(maxsize=1)
-def _engine(root: Path) -> ScenarioEngine:
+def _engine(root: Path, _stamp: int) -> ScenarioEngine:
     return ScenarioEngine.load(root)
 
 
 def scenario_engine() -> ScenarioEngine:
     """Return the shared scenario engine."""
-    return _engine(published_dir())
+    return _engine(published_dir(), published_at(published_dir()))
 
 
 Repo = Annotated[Repository, Depends(repository)]

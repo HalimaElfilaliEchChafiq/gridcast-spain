@@ -85,7 +85,7 @@ class TabularModel(Protocol):
 GBM_PARAMETERS: Mapping[str, Any] = {
     "objective": "l2",
     "learning_rate": 0.05,
-    "num_leaves": 15,
+    "num_leaves": 8,
     "min_data_in_leaf": 60,
     "feature_fraction": 0.6,
     "bagging_fraction": 0.8,
@@ -103,14 +103,14 @@ class GradientBoosting:
     """LightGBM on the relative target."""
 
     parameters: Mapping[str, Any] = field(default_factory=lambda: GBM_PARAMETERS)
-    rounds: int = 1500
+    rounds: int = 2500
     half_life_days: float | None = None
     threads: int = 4
-    drop: tuple[str, ...] = ()
+    drop: tuple[str, ...] = ("lag_364d",)
     booster: lgb.Booster | None = None
 
     def _matrix(self, frame: pl.DataFrame) -> pl.DataFrame:
-        return relative_matrix(frame).drop(self.drop)
+        return relative_matrix(frame).drop(self.drop, strict=False)
 
     def fit(self, train: pl.DataFrame) -> Self:
         """Train on every zone at once."""

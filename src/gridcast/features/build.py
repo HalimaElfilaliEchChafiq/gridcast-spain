@@ -44,6 +44,10 @@ REFERENCE_WEATHER = {
     "heating": "heating",
     "cooling": "cooling",
 }
+RESPONSE_SCALES = {"temperature": 5.0, "radiation": 200.0, "heating": 5.0, "cooling": 5.0}
+RESPONSE_HALF_LIFE_DAYS = 30
+RESPONSE_PENALTY = (0.3, 3.0, 3.0, 3.0, 3.0)
+QUIET_HOLIDAY_SHARE = 0.2
 KEYS = ("zone", "ts", "day", "hour", "lead", "issue")
 TARGET = "target"
 
@@ -333,6 +337,41 @@ def reference_weather(
     return out
 
 
+def weather_response(
+    grid: DayGrid,
+    reference: Array,
+    changes: dict[str, Array],
+    usable: npt.NDArray[np.bool_],
+    lead: int,
+) -> dict[str, Array]:
+    """Return how demand has recently reacted to the weather, per clock hour.
+
+    A discounted ridge regression explains ``log(demand / reference)`` by the change in weather
+    since the reference days. New rooftop panels and air conditioners show up in its slopes within
+    weeks. The coefficients for day ``d`` use days up to ``d - lead - 1``, the newest complete one.
+    """
+    with np.errstate(divide="ignore", invalid="ignore"):
+        outcome = np.log(grid.values / reference)
+    columns = [np.ones_like(outcome), *(changes[n] / s for n, s in RESPONSE_SCALES.items())]
+    inputs = np.stack(columns, axis=-1)
+    known = np.isfinite(outcome) & np.isfinite(inputs).all(-1) & usable[:, None]
+    inputs, outcome = np.where(known[..., None], inputs, 0), np.where(known, outcome, 0)
+    size = inputs.shape[-1]
+    decay = 0.5 ** (1 / RESPONSE_HALF_LIFE_DAYS)
+    penalty = np.diag(RESPONSE_PENALTY)
+    square, cross = np.zeros((HOURS, size, size)), np.zeros((HOURS, size))
+    coefficients = np.zeros((*outcome.shape, size))
+    for day in range(len(outcome)):
+        newest = day - lead - 1
+        if newest >= 0:
+            x, y = inputs[newest], outcome[newest]
+            square = square * decay + x[:, :, None] * x[:, None, :]
+            cross = cross * decay + x * y[:, None]
+        coefficients[day] = np.linalg.solve(square + penalty, cross[..., None])[..., 0]
+    names = ("recent_bias", *(f"slope_{name}" for name in RESPONSE_SCALES))
+    return {name: coefficients[..., i] for i, name in enumerate(names)}
+
+
 def build_features(
     zone_key: str,
     demand: pl.DataFrame,
@@ -345,8 +384,8 @@ def build_features(
     ``demand`` has ``ts`` and ``value``; ``weather`` is the output of :func:`zone_weather`.
     The target is empty for hours that are unknown or abnormal, so no model can train on them.
     """
-    if not 1 <= lead < MAX_LEAD_DAYS:
-        raise ValueError(f"lead must be between 1 and {MAX_LEAD_DAYS - 1}")
+    if not 1 <= lead <= MAX_LEAD_DAYS:
+        raise ValueError(f"lead must be between 1 and {MAX_LEAD_DAYS}")
     zone = ZONES[zone_key]
     first = min(days) - timedelta(days=max(LAG_DAYS) + WEEK * MAX_FALLBACK_WEEKS)
     last = max(days)
@@ -354,7 +393,15 @@ def build_features(
     calendar = calendar_frame(zone_key, date_range(first, last + timedelta(days=1)))
     demand_grids = demand_features(grid, zone, lead)
     demand_grids |= workday_reference(grid, calendar, lead)
-    demand_grids |= reference_weather(weather, zone, calendar, (first, last), lead)
+    skies = reference_weather(weather, zone, calendar, (first, last), lead)
+    demand_grids |= skies
+    changes = {
+        name: past_weather(weather, zone, first, last, REFERENCE_WEATHER[name]).values
+        - skies[f"{name}_lag_ref"]
+        for name in RESPONSE_SCALES
+    }
+    usable = (calendar["holiday_share"] <= QUIET_HOLIDAY_SHARE).to_numpy()
+    demand_grids |= weather_response(grid, demand_grids["ordinary_mean"], changes, usable, lead)
 
     frame = weather_features(weather, zone, days, lead)
     local = pl.col("ts").dt.convert_time_zone(zone.timezone)
@@ -375,6 +422,13 @@ def build_features(
                 for name, variable in REFERENCE_WEATHER.items()
                 for span in ("ref", "7d", "2d")
             },
+        )
+        .with_columns(
+            expected_change=pl.col("recent_bias")
+            + pl.sum_horizontal(
+                pl.col(f"slope_{name}") * pl.col(f"{name}_change_ref") / scale
+                for name, scale in RESPONSE_SCALES.items()
+            )
         )
         .join(actual, on="ts", how="left")
         .sort("ts")
