@@ -29,7 +29,8 @@ jobs:
       - run: uv run ruff check
       - run: uv run mypy
       - run: uv run bandit --quiet --recursive src
-      - run: uv run pip-audit --skip-editable
+      # No fixed LightGBM release yet; docs/SECURITY.md explains why the application is not exposed.
+      - run: uv run pip-audit --skip-editable --ignore-vuln CVE-2026-92786
       - name: Repository guards
         run: |
           uv run python scripts/check_tracked_files.py

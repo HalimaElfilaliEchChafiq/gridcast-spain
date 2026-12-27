@@ -30,6 +30,9 @@ network.
 
 - The operator's public curves have no signature. A wrong value inside the plausible range would pass
   the checks; the next daily download replaces it if the source corrects it.
+- LightGBM 4.7.0, the newest release, has an open advisory (CVE-2026-92786): a crafted model file can
+  write outside its memory during SHAP prediction. The application loads only the model file that it
+  wrote itself and never asks for SHAP values. CI skips this one advisory until a fixed release exists.
 - Inline styles are allowed in the content security policy because the chart library writes them.
 
 ## Reporting a problem
