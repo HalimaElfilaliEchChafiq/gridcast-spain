@@ -19,10 +19,11 @@ export const options = {
 };
 
 export function setup() {
-  return http.get(`${BASE}/api/zones`).json().map((zone) => zone.key);
+  const overview = http.get(`${BASE}/api/overview`).json();
+  return { day: overview.day, zones: overview.zones.map((zone) => zone.key) };
 }
 
-export function read(zones) {
+export function read({ zones }) {
   const zone = zones[Math.floor(Math.random() * zones.length)];
   for (const path of ['overview', `forecast/${zone}`, 'leaderboard', `backtest/${zone}`]) {
     const answer = http.get(`${BASE}/api/${path}`, { tags: { kind: 'cached', name: path.split('/')[0] } });
@@ -31,9 +32,9 @@ export function read(zones) {
   sleep(1);
 }
 
-export function ask(zones) {
+export function ask({ zones, day }) {
   const zone = zones[Math.floor(Math.random() * zones.length)];
-  const body = JSON.stringify({ zone, temperature_change: Math.round(Math.random() * 10 - 5) });
+  const body = JSON.stringify({ zone, day, temperature_change: Math.round(Math.random() * 10 - 5) });
   const answer = http.post(`${BASE}/api/scenario`, body, JSON_HEADERS);
   check(answer, { 'status is 200': (r) => r.status === 200 });
   sleep(1);

@@ -10,6 +10,7 @@ from typing import Annotated
 import numpy as np
 import structlog
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, status
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -30,6 +31,7 @@ log = structlog.get_logger()
 
 EVENING_HOURS = range(18, 23)
 CACHE_SECONDS = 300
+COMPRESS_FROM_BYTES = 1000
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
@@ -74,6 +76,7 @@ app = FastAPI(
     docs_url="/api/docs",
     openapi_url="/api/openapi.json",
 )
+app.add_middleware(GZipMiddleware, minimum_size=COMPRESS_FROM_BYTES, compresslevel=5)
 
 
 @app.middleware("http")
@@ -90,6 +93,9 @@ async def add_headers(
         live = request.url.path == "/api/health" or not readable
         policy = "no-store" if live else f"public, max-age={CACHE_SECONDS}"
         response.headers.setdefault("Cache-Control", policy)
+    elif request.url.path.startswith("/assets/") and response.status_code == HTTPStatus.OK:
+        # The name of a built file changes with its content.
+        response.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
     return response
 
 

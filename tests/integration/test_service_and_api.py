@@ -214,9 +214,14 @@ def test_measured_weather_is_compared_with_forecasts(published, monkeypatch) -> 
     assert (table["measured_weather"] < 5).all()
 
 
+def test_large_answers_are_compressed(client: TestClient) -> None:
+    assert client.get("/api/forecast/national").headers["Content-Encoding"] == "gzip"
+    assert "Content-Encoding" not in client.get("/api/health").headers
+
+
 def test_ensemble_weights_sum_to_one(published: Settings) -> None:
     weights = pl.read_parquet(published.data_dir / "ensemble_weights.parquet")
-    totals = weights.select(pl.sum_horizontal("ridge", "lightgbm")).to_series()
+    totals = weights.select(pl.sum_horizontal(pl.exclude("zone", "start"))).to_series()
     assert totals.to_numpy() == pytest.approx(1)
 
 
