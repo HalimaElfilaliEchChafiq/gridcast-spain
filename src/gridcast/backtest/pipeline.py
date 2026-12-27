@@ -18,13 +18,13 @@ from gridcast.models.correction import correct_recent_error
 from gridcast.models.ensemble import rolling_ensemble
 from gridcast.models.hybrid import LinearStart, with_pretrained
 from gridcast.models.intervals import add_intervals
+from gridcast.models.linear import SplineRidge
 from gridcast.models.tabular import (
     CatBoost,
     GradientBoosting,
     PerZone,
     TabularModel,
     random_forest,
-    ridge,
 )  # fmt: skip
 
 log = structlog.get_logger()
@@ -44,7 +44,7 @@ POOLED_ROUNDS = 2500
 STACKED = ("hybrid", "hybrid_zone")
 PRETRAINED_SOURCE = "chronos2"
 TABULAR: Mapping[str, TabularPlan] = {
-    "ridge": TabularPlan(ridge),
+    "ridge": TabularPlan(SplineRidge),
     "random_forest": TabularPlan(random_forest, 28),
     "lightgbm": TabularPlan(GradientBoosting),
     "lightgbm_zone": TabularPlan(lambda: PerZone(GradientBoosting)),

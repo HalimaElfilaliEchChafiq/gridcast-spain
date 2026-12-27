@@ -18,13 +18,14 @@ from gridcast.backtest.run import run_tabular
 from gridcast.data.store import Store
 from gridcast.features.build import TARGET
 from gridcast.models.hybrid import LinearStart
-from gridcast.models.tabular import PerZone, TabularModel, ridge
+from gridcast.models.linear import SplineRidge
+from gridcast.models.tabular import PerZone, TabularModel
 
 LEADS = range(1, 8)
 ISSUE_WEEKDAY = 0
 REFIT_DAYS = 28
 MEMBERS: Mapping[str, Callable[[], TabularModel]] = {
-    "ridge": ridge,
+    "ridge": SplineRidge,
     "linear_trees": lambda: PerZone(LinearStart),
 }
 

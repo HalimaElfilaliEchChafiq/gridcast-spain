@@ -4,18 +4,15 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Self
 
-import numpy as np
 import polars as pl
 
-from gridcast.features.build import TARGET
+from gridcast.models.linear import SplineRidge
 from gridcast.models.tabular import (
     GBM_PARAMETERS,
     NOISY_LAGS,
     REFERENCE,
     Array,
     GradientBoosting,
-    PerZoneScikit,
-    ridge,
 )
 
 LINEAR_START_PARAMETERS: Mapping[str, Any] = {**GBM_PARAMETERS, "num_leaves": 15}
@@ -23,6 +20,7 @@ LINEAR_START_PARAMETERS: Mapping[str, Any] = {**GBM_PARAMETERS, "num_leaves": 15
 
 MIN_YEARS = 3
 SHORT_BLOCKS = 4
+LINEAR = "linear_forecast"
 PRETRAINED = "pretrained_forecast"
 
 
@@ -48,27 +46,22 @@ class LinearStart:
 
     parameters: Mapping[str, Any] = field(default_factory=lambda: LINEAR_START_PARAMETERS)
     rounds: int = 1000
-    linear: PerZoneScikit | None = None
+    linear: SplineRidge | None = None
     trees: GradientBoosting | None = None
 
     def fit(self, train: pl.DataFrame) -> Self:
         """Train the linear model, then the trees."""
-        usable = train.filter(pl.col(REFERENCE).is_not_nan() & (pl.col(TARGET) > 0))
-        blocks = _blocks(usable["day"])
-        parts = [
-            _with_linear(usable.filter(blocks == b), ridge().fit(usable.filter(blocks != b)))
-            for b in blocks.unique()
-        ]
-        self.linear = ridge().fit(usable)
+        self.linear = SplineRidge()
+        held_out = self.linear.fit_held_out(train, _blocks(train["day"]))
         self.trees = GradientBoosting(self.parameters, self.rounds, drop=NOISY_LAGS)
-        self.trees.fit(pl.concat(parts, how="diagonal").sort("zone", "ts"))
+        self.trees.fit(train.with_columns(pl.Series(LINEAR, held_out)))
         return self
 
     def predict(self, rows: pl.DataFrame) -> Array:
         """Forecast in megawatts."""
         if self.linear is None or self.trees is None:
             raise RuntimeError("Call fit before predict")
-        return self.trees.predict(_with_linear(rows, self.linear))
+        return self.trees.predict(rows.with_columns(pl.Series(LINEAR, self.linear.relative(rows))))
 
 
 def _blocks(days: pl.Series) -> pl.Series:
@@ -78,9 +71,3 @@ def _blocks(days: pl.Series) -> pl.Series:
         return years
     age = (days - days.min()).dt.total_days()
     return age * SHORT_BLOCKS // (int(age.to_numpy().max()) + 1)
-
-
-def _with_linear(rows: pl.DataFrame, model: PerZoneScikit) -> pl.DataFrame:
-    """Add the linear forecast, relative to the reference, as a feature."""
-    relative = np.log(model.predict(rows) / rows[REFERENCE].to_numpy())
-    return rows.with_columns(pl.Series("linear_forecast", relative))

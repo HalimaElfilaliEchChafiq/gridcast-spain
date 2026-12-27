@@ -16,9 +16,7 @@ import numpy.typing as npt
 import polars as pl
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.impute import SimpleImputer
-from sklearn.linear_model import Ridge
 from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import SplineTransformer, StandardScaler
 
 from gridcast.features.build import TARGET, feature_names
 from gridcast.zones import ZONES
@@ -199,7 +197,8 @@ class PerZoneScikit:
     fitted: dict[str, Any] = field(default_factory=dict)
 
     @staticmethod
-    def _matrix(frame: pl.DataFrame) -> npt.NDArray[np.float32]:
+    def matrix(frame: pl.DataFrame) -> npt.NDArray[np.float32]:
+        """Return the relative features with one column per weekday."""
         weekday = [(pl.col("weekday") == d).cast(pl.Float32).alias(f"w{d}") for d in range(7)]
         extra = frame.select(*weekday)
         return np.hstack([relative_matrix(frame).drop("zone").to_numpy(), extra.to_numpy()])
@@ -213,7 +212,7 @@ class PerZoneScikit:
                 pl.col(REFERENCE).is_not_nan(),
                 pl.col(TARGET) > 0,
             )
-            self.fitted[str(zone)] = self.make().fit(self._matrix(usable), relative_target(usable))
+            self.fitted[str(zone)] = self.make().fit(self.matrix(usable), relative_target(usable))
         return self
 
     def predict(self, rows: pl.DataFrame) -> Array:
@@ -223,21 +222,9 @@ class PerZoneScikit:
         for zone in np.unique(zones):
             mask = zones == zone
             part = rows.filter(pl.Series(mask))
-            relative = self.fitted[str(zone)].predict(self._matrix(part))
+            relative = self.fitted[str(zone)].predict(self.matrix(part))
             out[mask] = np.exp(relative) * part[REFERENCE].to_numpy()
         return out
-
-
-def ridge() -> PerZoneScikit:
-    """Return a regularised linear model on spline-expanded features."""
-    return PerZoneScikit(
-        lambda: make_pipeline(
-            SimpleImputer(strategy="median", keep_empty_features=True),
-            StandardScaler(),
-            SplineTransformer(n_knots=6, degree=3, extrapolation="linear"),
-            Ridge(alpha=30.0),
-        )
-    )
 
 
 def random_forest() -> PerZoneScikit:

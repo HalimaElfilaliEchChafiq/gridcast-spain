@@ -20,7 +20,8 @@ from gridcast.backtest.score import compare, score, seasonal_scale
 from gridcast.features.build import build_features, issue_time, zone_weather
 from gridcast.models.baselines import seasonal_naive
 from gridcast.models.intervals import MIN_DAYS, add_intervals
-from gridcast.models.tabular import GradientBoosting, recency_weight, ridge
+from gridcast.models.linear import SplineRidge
+from gridcast.models.tabular import GradientBoosting, recency_weight
 from gridcast.timeutil import date_range
 from gridcast.zones import ZONES
 from tests.unit.test_leakage import make_demand, make_weather
@@ -65,7 +66,7 @@ def test_rows_to_forecast_carry_no_target(features: pl.DataFrame) -> None:
 
 @pytest.mark.parametrize("name", ["lightgbm", "ridge"])
 def test_models_beat_seasonal_naive_on_every_scale(features, tmp_path, name) -> None:
-    make = {"lightgbm": lambda: GradientBoosting(rounds=80, threads=2), "ridge": ridge}[name]
+    make = {"lightgbm": lambda: GradientBoosting(rounds=80, threads=2), "ridge": SplineRidge}[name]
     # The synthetic cycle follows UTC, so the window avoids weeks with a clock change.
     period = Period(date(2025, 2, 3), date(2025, 3, 3))
     actuals = features.select("zone", "ts", "day", "target")
