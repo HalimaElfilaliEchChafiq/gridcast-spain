@@ -69,16 +69,21 @@ whole year, one day at a time, with only the data that existed on each morning.
 
 ![Components, from the public data sources to the grid planner](docs/images/architecture.png)
 
-| Part | Technologies |
-|---|---|
-| Data pipeline and checks | Python 3.12, Polars, Pandera, HTTPX, `holidays` |
-| Storage | Parquet, DuckDB |
-| Models | LightGBM, scikit-learn, CatBoost, PyTorch with NeuralForecast (N-HiTS, TFT, GRU), Chronos-2, TimesFM 2.5, TiRex-2, StatsForecast |
-| Ensemble and ranges | NumPy, SciPy, conformal intervals |
-| API and daily refresh | FastAPI, Uvicorn, Pydantic, APScheduler |
-| Dashboard | React, TypeScript, Vite, ECharts, D3, Radix UI, TanStack Query |
-| Quality | pytest, Hypothesis, mypy, Ruff, Vitest, Playwright, axe, k6 |
-| Delivery | Docker Compose, uv, pnpm, GitHub Actions, gitleaks, Trivy |
+| Step | Technology | What it does there |
+|---|---|---|
+| Collect | APScheduler, HTTPX | Starts the daily refresh; downloads demand and weather forecasts, with retries |
+| Clean | Polars | Turns the raw series into hourly values in local days |
+| Check | Pandera | Verifies that every day has its 23, 24 or 25 hours |
+| Store | Parquet, DuckDB | Keeps one file per system and year; answers SQL questions on them |
+| Prepare | Polars, `holidays` | Builds the lags, weather and calendar known at the issue time |
+| Forecast | scikit-learn, Chronos-2 | Give a linear and a pretrained forecast to the trees |
+| Forecast | LightGBM, PyTorch | Boosted trees, the main model; the N-HiTS neural network |
+| Combine | SciPy, NumPy | Learn the weights from past errors and calibrate the ranges |
+| Serve | FastAPI, Uvicorn | Send forecasts and scenarios as JSON |
+| Show | React, TypeScript, ECharts | The dashboard and its charts |
+| Run and test | Docker Compose, GitHub Actions | Start everything with one command; test every change |
+
+CatBoost, StatsForecast, TimesFM 2.5, TiRex-2, TFT and GRU also run in the backtest, as competitors.
 
 The orange zone is the most important rule: nothing published after the issue time gets in. Read more
 in [ARCHITECTURE.md](docs/ARCHITECTURE.md), or go straight to the decisions:
