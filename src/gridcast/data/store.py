@@ -48,7 +48,10 @@ class Store:
     def write_table(self, name: str, frame: pl.DataFrame) -> None:
         """Write a table that is not partitioned."""
         self.root.mkdir(parents=True, exist_ok=True)
-        frame.write_parquet(self.root / f"{name}.parquet")
+        path = self.root / f"{name}.parquet"
+        partial = path.with_suffix(".tmp")
+        frame.write_parquet(partial)
+        partial.replace(path)
 
     def merge_table(self, name: str, frame: pl.DataFrame, keys: list[str]) -> None:
         """Add rows to a table; new rows replace stored ones with the same keys."""

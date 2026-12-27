@@ -19,7 +19,7 @@ import polars as pl
 import structlog
 from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
 
-from gridcast.timeutil import HOUR, day_start_utc, parse_curve_timestamp
+from gridcast.timeutil import HOUR, day_start_utc, expected_hours, parse_curve_timestamp
 from gridcast.zones import Zone
 
 log = structlog.get_logger()
@@ -33,7 +33,8 @@ _JSONP = re.compile(r"\((\{.*\})\)", re.DOTALL)
 SAMPLES_PER_HOUR = 12
 SAMPLE_MINUTES = 5
 MIN_SAMPLES_PER_HOUR = 9
-RECENT_DAYS_NOT_CACHED = 3
+REVISION_DAYS = 10
+FINAL_DAYS = 60
 
 HOURLY_SCHEMA: dict[str, pl.DataType | type[pl.DataType]] = {
     "ts": pl.Datetime("us", "UTC"),
@@ -51,9 +52,12 @@ def parse_payload(text: str, field: str) -> list[tuple[str, float | None]]:
     match = _JSONP.search(text)
     if match is None:
         raise CurveServiceError(f"Unexpected response: {text[:120]!r}")
-    payload: dict[str, list[dict[str, Any]]] = json.loads(match[1])
-    rows = next(iter(payload.values()), [])
-    return [(row["ts"], row.get(field)) for row in rows]
+    try:
+        payload: dict[str, list[dict[str, Any]]] = json.loads(match[1])
+        rows = next(iter(payload.values()), [])
+        return [(row["ts"], row.get(field)) for row in rows]
+    except (ValueError, KeyError, TypeError, AttributeError) as error:
+        raise CurveServiceError(f"Unreadable answer: {text[:120]!r}") from error
 
 
 def to_hourly(rows: Iterable[tuple[str, float | None]], day: date, zone: Zone) -> pl.DataFrame:
@@ -118,15 +122,24 @@ class CurveClient:
         response.raise_for_status()
         return parse_payload(response.text, field)
 
-    def rows(
-        self, zone: Zone, kind: Kind, day: date, *, refresh: bool = False
-    ) -> list[tuple[str, float | None]]:
+    def _is_final(self, rows: list[tuple[str, float | None]], day: date, zone: Zone) -> bool:
+        """Tell whether an answer may be kept.
+
+        The source corrects recent days, and it may still fill a gap for some weeks.
+        """
+        age = (self._today() - day).days
+        if not rows or age <= REVISION_DAYS:
+            return False
+        complete = to_hourly(rows, day, zone).height == expected_hours(day, zone.tz)
+        return complete or age > FINAL_DAYS
+
+    def rows(self, zone: Zone, kind: Kind, day: date) -> list[tuple[str, float | None]]:
         """Return the samples of one day, from the cache when it is already there."""
         path = self._cache_path(zone, kind, day)
-        if path.exists() and not refresh:
+        if path.exists():
             return [(ts, value) for ts, value in json.loads(gzip.decompress(path.read_bytes()))]
         rows = self._request(zone, kind, day)
-        if rows and day < self._today() - timedelta(days=RECENT_DAYS_NOT_CACHED):
+        if self._is_final(rows, day, zone):
             path.parent.mkdir(parents=True, exist_ok=True)
             partial = path.with_suffix(".part")
             partial.write_bytes(gzip.compress(json.dumps(rows).encode()))

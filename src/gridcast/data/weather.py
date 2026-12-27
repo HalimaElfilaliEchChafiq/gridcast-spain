@@ -36,6 +36,7 @@ VARIABLES = (
 LONG_RANGE = ("temperature_2m", "shortwave_radiation")
 MAX_LEAD_DAYS = 7
 PAUSE_SECONDS = 1.0
+FRESH_SECONDS = 3 * 3600
 
 
 def known_at(valid: datetime, lead_days: int) -> datetime:
@@ -63,6 +64,13 @@ class WeatherClient:
         """Release the network connections."""
         self._http.close()
 
+    @staticmethod
+    def _still_valid(path: Path, end: date) -> bool:
+        """Tell whether a stored answer may be used: a span that reaches today ages quickly."""
+        if end < date.today() - timedelta(days=1):
+            return True
+        return time.time() - path.stat().st_mtime < FRESH_SECONDS
+
     @retry(
         retry=retry_if_exception_type(httpx.HTTPError),
         stop=stop_after_attempt(45),
@@ -89,7 +97,7 @@ class WeatherClient:
         }
         digest = hashlib.sha256(f"{url}{sorted(params.items())}".encode()).hexdigest()[:16]
         path = self._cache_dir / city.key / f"{start}_{end}_{digest}.parquet"
-        if path.exists():
+        if path.exists() and self._still_valid(path, end):
             return pl.read_parquet(path)
         payload = self._get(url, params)
         frame = pl.DataFrame(

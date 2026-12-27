@@ -1,5 +1,6 @@
 """Data contracts and the completeness report."""
 
+from collections.abc import Mapping
 from datetime import date
 from typing import Any
 
@@ -10,14 +11,26 @@ from gridcast.data.abnormal import mask_expression
 from gridcast.timeutil import date_range, expected_hours
 from gridcast.zones import Zone
 
-demand_contract = pa.DataFrameSchema(
-    {
-        "ts": pa.Column(pl.Datetime("us", "UTC"), unique=True, nullable=False),
-        "value": pa.Column(pl.Float64, pa.Check.in_range(0, 60_000), nullable=False),
-        "samples": pa.Column(pl.Int32, pa.Check.in_range(1, 12)),
-    },
-    strict=True,
-)
+# Megawatts that no system has come close to: about one and a half times its record since 2018.
+HIGHEST_DEMAND: Mapping[str, float] = {
+    "national": 68_000, "peninsula": 64_000, "balearic": 2_300, "canary": 2_300,
+    "gran_canaria": 900, "tenerife": 900, "lanzarote_fuerteventura": 420, "la_palma": 75,
+    "la_gomera": 80, "el_hierro": 55, "ceuta": 60, "melilla": 70,
+}  # fmt: skip
+
+
+def demand_contract(zone: str) -> pa.DataFrameSchema:
+    """Return the rules for the hourly demand of one system."""
+    return pa.DataFrameSchema(
+        {
+            "ts": pa.Column(pl.Datetime("us", "UTC"), unique=True, nullable=False),
+            "value": pa.Column(
+                pl.Float64, pa.Check.in_range(0, HIGHEST_DEMAND[zone]), nullable=False
+            ),
+            "samples": pa.Column(pl.Int32, pa.Check.in_range(1, 12)),
+        },
+        strict=True,
+    )
 
 
 def drop_impossible_values(frame: pl.DataFrame, zone: str) -> pl.DataFrame:
