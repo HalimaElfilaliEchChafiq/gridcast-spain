@@ -52,7 +52,12 @@ def folds(period: Period, lead: int = 1, every: int = REFIT_DAYS) -> list[Fold]:
 
 def training_rows(features: pl.DataFrame, fold: Fold) -> pl.DataFrame:
     """Return the rows a model may learn from: known, normal hours before the first issue."""
-    return features.filter(pl.col("day") < fold.train_end).drop_nulls(TARGET)
+    return training_window(features, fold.train_end)
+
+
+def training_window(features: pl.DataFrame, end: date) -> pl.DataFrame:
+    """Return the rows with a known, normal target before ``end``."""
+    return features.filter(pl.col("day") < end).drop_nulls(TARGET)
 
 
 def forecast_rows(features: pl.DataFrame, fold: Fold) -> pl.DataFrame:

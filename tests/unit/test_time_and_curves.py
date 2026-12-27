@@ -131,3 +131,13 @@ def test_a_short_refresh_keeps_the_rest_of_the_year(tmp_path) -> None:
     assert stored.height == 72
     assert stored.filter(pl.col("value") == 55.0).height == 24
     assert store.query("SELECT count(*) AS n FROM demand")["n"].item() == 72
+
+
+def test_points_between_five_minute_marks_are_ignored() -> None:
+    zone = ZONES["canary"]
+    rows: list[tuple[str, float | None]] = [
+        (f"2026-03-29 03:{minute:02d}", 800.0) for minute in range(0, 60, 5)
+    ]
+    hourly = to_hourly([*rows, ("2026-03-29 03:59", 8.1)], date(2026, 3, 29), zone)
+    assert hourly["value"].to_list() == [800.0]
+    assert hourly["samples"].to_list() == [12]

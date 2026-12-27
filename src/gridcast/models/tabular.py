@@ -25,14 +25,15 @@ from gridcast.zones import ZONES
 
 Array = npt.NDArray[np.float64]
 
-REFERENCE = "same_weekday_mean"
+REFERENCE = "ordinary_mean"
 _RELATIVE_PREFIXES = (
     "lag_",
     "hour_mean",
     "level_",
     "last_day",
     "last_known",
-    "same_weekday_spread",
+    "same_weekday",
+    "sunday_mean",
 )
 _ZONE_CODE = {key: code for code, key in enumerate(ZONES)}
 
@@ -82,9 +83,9 @@ class TabularModel(Protocol):
 
 
 GBM_PARAMETERS: Mapping[str, Any] = {
-    "objective": "l1",
+    "objective": "l2",
     "learning_rate": 0.05,
-    "num_leaves": 127,
+    "num_leaves": 15,
     "min_data_in_leaf": 60,
     "feature_fraction": 0.6,
     "bagging_fraction": 0.8,
@@ -102,9 +103,9 @@ class GradientBoosting:
     """LightGBM on the relative target."""
 
     parameters: Mapping[str, Any] = field(default_factory=lambda: GBM_PARAMETERS)
-    rounds: int = 900
+    rounds: int = 1500
     half_life_days: float | None = None
-    threads: int = 0
+    threads: int = 4
     drop: tuple[str, ...] = ()
     booster: lgb.Booster | None = None
 
@@ -136,6 +137,56 @@ class GradientBoosting:
         relative = np.asarray(self.booster.predict(self._matrix(rows).to_numpy()))
         forecast: Array = np.exp(relative) * rows[REFERENCE].to_numpy()
         return forecast
+
+
+@dataclass
+class CatBoost:
+    """CatBoost on the same matrix and target as LightGBM."""
+
+    iterations: int = 2500
+    threads: int = 8
+    model: Any = None
+
+    def fit(self, train: pl.DataFrame) -> Self:
+        """Train on every zone at once."""
+        from catboost import CatBoostRegressor  # noqa: PLC0415 - optional dependency
+
+        usable = train.filter(pl.col(REFERENCE).is_not_nan() & (pl.col(TARGET) > 0))
+        self.model = CatBoostRegressor(
+            iterations=self.iterations, learning_rate=0.05, depth=6, l2_leaf_reg=5.0,
+            random_seed=7, thread_count=self.threads, verbose=False, allow_writing_files=False,
+        )  # fmt: skip
+        self.model.fit(relative_matrix(usable).to_numpy(), relative_target(usable))
+        return self
+
+    def predict(self, rows: pl.DataFrame) -> Array:
+        """Forecast in megawatts."""
+        relative = np.asarray(self.model.predict(relative_matrix(rows).to_numpy()))
+        forecast: Array = np.exp(relative) * rows[REFERENCE].to_numpy()
+        return forecast
+
+
+@dataclass
+class PerZone:
+    """Any tabular model, trained separately for every zone."""
+
+    make: Callable[[], TabularModel]
+    fitted: dict[str, TabularModel] = field(default_factory=dict)
+
+    def fit(self, train: pl.DataFrame) -> Self:
+        """Train one model per zone."""
+        for (zone,), part in train.group_by("zone"):
+            self.fitted[str(zone)] = self.make().fit(part)
+        return self
+
+    def predict(self, rows: pl.DataFrame) -> Array:
+        """Forecast each row with the model of its zone."""
+        out = np.empty(rows.height)
+        zones = rows["zone"].to_numpy()
+        for zone in np.unique(zones):
+            mask = zones == zone
+            out[mask] = self.fitted[str(zone)].predict(rows.filter(pl.Series(mask)))
+        return out
 
 
 @dataclass

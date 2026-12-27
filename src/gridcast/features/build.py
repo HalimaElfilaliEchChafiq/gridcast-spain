@@ -34,6 +34,16 @@ LEVEL_WEEKS = 4
 MAX_FALLBACK_WEEKS = 16
 HEATING_BASE = 15.0
 COOLING_BASE = 22.0
+HOLIDAY = 0.5
+SUNDAY = 6
+QUIET_DAYS = ("12-24", "12-31")
+REFERENCE_WEATHER = {
+    "temperature": "temperature_2m",
+    "radiation": "shortwave_radiation",
+    "cloud": "cloud_cover",
+    "heating": "heating",
+    "cooling": "cooling",
+}
 KEYS = ("zone", "ts", "day", "hour", "lead", "issue")
 TARGET = "target"
 
@@ -244,8 +254,10 @@ def weather_features(
     )
 
 
-def past_temperature(weather: pl.DataFrame, zone: Zone, first: date, last: date) -> DayGrid:
-    """Lay out the temperature of past days as it was forecast one day ahead (or observed)."""
+def past_weather(
+    weather: pl.DataFrame, zone: Zone, first: date, last: date, variable: str = "temperature_2m"
+) -> DayGrid:
+    """Lay out a weather variable of past days as it was forecast one day ahead (or observed)."""
     choice = weather.filter(pl.col("lead_days") <= 2).with_columns(  # noqa: PLR2004
         order=pl.when(pl.col("lead_days") == 2)  # noqa: PLR2004
         .then(0)
@@ -254,10 +266,10 @@ def past_temperature(weather: pl.DataFrame, zone: Zone, first: date, last: date)
         .otherwise(2)
     )
     series = (
-        choice.drop_nulls("temperature_2m")
+        choice.drop_nulls(variable)
         .sort("order")
         .unique("ts", keep="first")
-        .select("ts", value=pl.col("temperature_2m").cast(pl.Float64))
+        .select("ts", value=pl.col(variable).cast(pl.Float64))
     )
     local = pl.col("ts").dt.convert_time_zone(zone.timezone)
     cells = (
@@ -271,6 +283,54 @@ def past_temperature(weather: pl.DataFrame, zone: Zone, first: date, last: date)
         "value"
     ].to_numpy()
     return DayGrid(first, values)
+
+
+def _without_holidays(values: Array, calendar: pl.DataFrame) -> Array:
+    """Empty the days that say little about an ordinary one, so lags skip over them."""
+    special = (calendar["holiday_share"] >= HOLIDAY) | calendar["day"].dt.strftime("%m-%d").is_in(
+        QUIET_DAYS
+    )
+    cleaned = values.copy()
+    cleaned[special.to_numpy()] = np.nan
+    return cleaned
+
+
+def _same_weekday_mean(values: Array, first: date, lead: int) -> Array:
+    grid = DayGrid(first, values)
+    weeks = range(1, LEVEL_WEEKS + 1)
+    return _nanmean(np.stack([grid.lag(_same_weekday(WEEK * w, lead + 1)) for w in weeks]), 0)
+
+
+def workday_reference(grid: DayGrid, calendar: pl.DataFrame, lead: int) -> dict[str, Array]:
+    """Return the recent level of the same weekday, and of Sundays, without public holidays."""
+    ordinary = _without_holidays(grid.values, calendar)
+    reference = _same_weekday_mean(ordinary, grid.first, lead)
+    sundays = np.where((calendar["weekday"].to_numpy() == SUNDAY)[:, None], ordinary, np.nan)
+    recent = np.stack([_shift(sundays, lead + 1 + back) for back in range(LEVEL_WEEKS * WEEK)])
+    return {"ordinary_mean": reference, "sunday_mean": _nanmean(recent, 0)}
+
+
+def reference_weather(
+    weather: pl.DataFrame,
+    zone: Zone,
+    calendar: pl.DataFrame,
+    span: tuple[date, date],
+    lead: int,
+) -> dict[str, Array]:
+    """Return the weather of the days that the demand references come from.
+
+    Rooftop solar hides demand around noon. A reference from cloudy weeks is therefore too high
+    for a sunny day, and the model can only correct it when it knows both skies.
+    """
+    out = {}
+    for name, variable in REFERENCE_WEATHER.items():
+        grid = past_weather(weather, zone, *span, variable)
+        out[f"{name}_lag_7d"] = grid.lag(_same_weekday(WEEK, lead + 1))
+        out[f"{name}_lag_2d"] = grid.lag(lead + 1)
+        out[f"{name}_lag_ref"] = _same_weekday_mean(
+            _without_holidays(grid.values, calendar), grid.first, lead
+        )
+    return out
 
 
 def build_features(
@@ -291,10 +351,10 @@ def build_features(
     first = min(days) - timedelta(days=max(LAG_DAYS) + WEEK * MAX_FALLBACK_WEEKS)
     last = max(days)
     grid = DayGrid.from_series(demand, zone, first, last)
-    temperature = past_temperature(weather, zone, first, last)
+    calendar = calendar_frame(zone_key, date_range(first, last + timedelta(days=1)))
     demand_grids = demand_features(grid, zone, lead)
-    demand_grids["temperature_lag_7d"] = temperature.lag(_same_weekday(WEEK, lead + 1))
-    demand_grids["temperature_lag_2d"] = temperature.lag(lead + 1)
+    demand_grids |= workday_reference(grid, calendar, lead)
+    demand_grids |= reference_weather(weather, zone, calendar, (first, last), lead)
 
     frame = weather_features(weather, zone, days, lead)
     local = pl.col("ts").dt.convert_time_zone(zone.timezone)
@@ -306,14 +366,15 @@ def build_features(
     )
     actual = demand.filter(~mask_expression(zone_key)).select("ts", pl.col("value").alias(TARGET))
     return (
-        frame.join(
-            calendar_frame(zone_key, date_range(min(days), last + timedelta(days=1))), on="day"
-        )
+        frame.join(calendar, on="day")
         .with_columns(
             zone=pl.lit(zone_key),
             lead=pl.lit(lead, pl.Int32),
-            temperature_change_7d=pl.col("temperature_2m") - pl.col("temperature_lag_7d"),
-            temperature_change_2d=pl.col("temperature_2m") - pl.col("temperature_lag_2d"),
+            **{
+                f"{name}_change_{span}": pl.col(variable) - pl.col(f"{name}_lag_{span}")
+                for name, variable in REFERENCE_WEATHER.items()
+                for span in ("ref", "7d", "2d")
+            },
         )
         .join(actual, on="ts", how="left")
         .sort("ts")

@@ -89,7 +89,7 @@ packages = ["gridcast"]
 mypy_path = "src"
 
 [[tool.mypy.overrides]]
-module = ["lightgbm.*", "sklearn.*", "scipy.*", "apscheduler.*", "holidays.*", "pyarrow.*", "neuralforecast.*", "torch.*", "chronos.*", "timesfm.*", "tirex2.*", "huggingface_hub.*", "pandas.*", "catboost.*", "optuna.*"]
+module = ["lightgbm.*", "sklearn.*", "scipy.*", "apscheduler.*", "holidays.*", "pyarrow.*", "neuralforecast.*", "torch.*", "chronos.*", "timesfm.*", "tirex2.*", "huggingface_hub.*", "pandas.*", "catboost.*", "optuna.*", "statsforecast.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

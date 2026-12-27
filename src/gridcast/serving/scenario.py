@@ -21,7 +21,7 @@ Array = npt.NDArray[np.float64]
 
 SHIFTED = (
     "temperature_2m", "warmest_city", "coldest_city", "day_max", "day_min", "day_mean",
-    "temperature_change_7d", "temperature_change_2d",
+    "temperature_change_ref", "temperature_change_7d", "temperature_change_2d",
 )  # fmt: skip
 SMOOTHED = {"temperature_mean_24h": 24, "temperature_mean_72h": 72}
 
@@ -49,6 +49,11 @@ def change_inputs(rows: pl.DataFrame, temperature_change: float, *, holiday: boo
     changed = rows.with_columns(
         heating=heating.clip(lower_bound=0),
         cooling=cooling.clip(lower_bound=0),
+        **{
+            f"{name}_change_{span}": pl.col(f"{name}_change_{span}") + value - pl.col(name)
+            for name, value in (("heating", heating), ("cooling", cooling))
+            for span in ("ref", "7d", "2d")
+        },
         **{name: pl.col(name) + shift for name in SHIFTED},
         **{
             name: pl.col(name) + shift * pl.min_horizontal(elapsed, pl.lit(hours)) / hours

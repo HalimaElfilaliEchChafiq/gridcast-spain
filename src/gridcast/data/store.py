@@ -36,10 +36,30 @@ class Store:
             )
         return pl.read_parquet(str(pattern), hive_partitioning=False).sort("ts")
 
+    def zones(self, kind: str) -> list[str]:
+        """Return the zones that have at least one stored file."""
+        return sorted(
+            {
+                p.parent.parent.name.removeprefix("zone=")
+                for p in self.root.glob(f"{kind}/*/*/*.parquet")
+            }
+        )
+
     def write_table(self, name: str, frame: pl.DataFrame) -> None:
         """Write a table that is not partitioned."""
         self.root.mkdir(parents=True, exist_ok=True)
         frame.write_parquet(self.root / f"{name}.parquet")
+
+    def merge_table(self, name: str, frame: pl.DataFrame, keys: list[str]) -> None:
+        """Add rows to a table; new rows replace stored ones with the same keys."""
+        path = self.root / f"{name}.parquet"
+        if path.exists():
+            frame = pl.concat([pl.read_parquet(path), frame.select(pl.read_parquet_schema(path))])
+        self.write_table(name, frame.unique(keys, keep="last", maintain_order=True))
+
+    def has_table(self, name: str) -> bool:
+        """Tell whether a table has been written."""
+        return (self.root / f"{name}.parquet").exists()
 
     def read_table(self, name: str) -> pl.DataFrame:
         """Return a table that is not partitioned."""
@@ -53,7 +73,7 @@ class Store:
                 "CREATE VIEW demand AS SELECT * FROM "  # noqa: S608 - path from configuration
                 f"read_parquet('{glob}', hive_partitioning = true)"
             )
-            result = pl.from_arrow(connection.execute(sql).to_arrow_table())
+            result = pl.from_arrow(connection.sql(sql).to_arrow_table())
             return result if isinstance(result, pl.DataFrame) else result.to_frame()
 
     def write_report(self, name: str, content: object) -> Path:

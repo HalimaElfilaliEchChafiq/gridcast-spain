@@ -23,6 +23,7 @@ def load_zone_weather(store: Store, zone_key: str) -> pl.DataFrame:
     tables = [
         store.read_table(name).filter(pl.col("city").is_in(list(zone.cities)))
         for name in WEATHER_TABLES
+        if store.has_table(name)
     ]
     return zone_weather(pl.concat(tables, how="diagonal"), zone)
 

@@ -2,13 +2,15 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from tempfile import TemporaryDirectory
 from typing import Any, Protocol
 
 import numpy as np
 import torch
 from huggingface_hub import snapshot_download
 
-from gridcast.models.sequence import COVARIATES, Array, Window
+from gridcast.models.sequence import COVARIATES, Array, Series, Window
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,6 +38,11 @@ CARDS = {
     ),
 }
 CONTEXT = 2048
+TUNING_CONTEXT = 1024
+TUNING_HORIZON = 41
+TUNING_RATE = 1e-5
+TUNING_STEPS = 1000
+TUNING_BATCH = 100
 MEDIAN = 0.5
 
 
@@ -89,6 +96,37 @@ class Chronos2:
             device_map=_device(),
             dtype=torch.float32,
         )
+
+    @classmethod
+    def tuned(cls, series: Sequence[Series], before: date) -> "Chronos2":
+        """Fine-tune the pretrained weights on the hours before local day ``before``."""
+        model = cls()
+        inputs = []
+        for item in series:
+            end = datetime(before.year, before.month, before.day, tzinfo=item.start.tzinfo)
+            stop = item.position(end - timedelta(hours=2))
+            inputs.append(
+                {
+                    "target": item.demand[:stop],
+                    "past_covariates": _covariate_dict(item.covariates[:stop]),
+                    "future_covariates": dict.fromkeys(COVARIATES),
+                }
+            )
+        with TemporaryDirectory() as folder:
+            model.pipeline = model.pipeline.fit(
+                inputs,
+                prediction_length=TUNING_HORIZON,
+                context_length=TUNING_CONTEXT,
+                learning_rate=TUNING_RATE,
+                num_steps=TUNING_STEPS,
+                batch_size=TUNING_BATCH,
+                output_dir=folder,
+                remove_printer_callback=True,
+                disable_tqdm=True,
+                save_strategy="no",
+                seed=7,
+            )
+        return model
 
     def predict(self, windows: Sequence[Window]) -> list[Array]:
         """Forecast windows of equal horizon together."""

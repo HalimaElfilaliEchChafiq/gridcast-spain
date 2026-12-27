@@ -31,6 +31,7 @@ _RESOURCE: dict[Kind, tuple[str, str]] = {
 }
 _JSONP = re.compile(r"\((\{.*\})\)", re.DOTALL)
 SAMPLES_PER_HOUR = 12
+SAMPLE_MINUTES = 5
 MIN_SAMPLES_PER_HOUR = 9
 RECENT_DAYS_NOT_CACHED = 3
 
@@ -59,13 +60,15 @@ def to_hourly(rows: Iterable[tuple[str, float | None]], day: date, zone: Zone) -
     """Average five-minute samples into the hours of one local day.
 
     An hour with fewer than ``MIN_SAMPLES_PER_HOUR`` samples is left out: a gap stays a gap and is
-    never filled with zero.
+    never filled with zero. Points between two five-minute marks are telemetry glitches that the
+    service adds around clock changes, so they are ignored.
     """
     start, end = day_start_utc(day, zone.tz), day_start_utc(day + timedelta(days=1), zone.tz)
     samples: dict[datetime, float] = {}
     for text, value in rows:
         moment = parse_curve_timestamp(text, zone.tz)
-        if value is not None and start <= moment < end:
+        on_grid = moment.minute % SAMPLE_MINUTES == 0
+        if value is not None and on_grid and start <= moment < end:
             samples[moment] = float(value)
     hours: dict[datetime, list[float]] = {}
     for moment, value in samples.items():
@@ -102,7 +105,7 @@ class CurveClient:
 
     @retry(
         retry=retry_if_exception_type((httpx.HTTPError, CurveServiceError)),
-        stop=stop_after_attempt(5),
+        stop=stop_after_attempt(12),
         wait=wait_exponential(multiplier=2, max=60),
         reraise=True,
     )

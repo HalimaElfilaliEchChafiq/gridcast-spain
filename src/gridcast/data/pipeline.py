@@ -17,6 +17,8 @@ from gridcast.zones import CITIES, ZONES
 
 log = structlog.get_logger()
 
+OBSERVED_OVERLAP = timedelta(days=30)
+
 
 def update_curves(
     settings: Settings, kind: Kind, zones: list[str], start: date, end: date
@@ -57,10 +59,13 @@ def _year_spans(start: date, end: date) -> list[tuple[date, date]]:
 
 
 def update_weather(settings: Settings, start: date, end: date) -> None:
-    """Download observed weather and archived forecasts for every city."""
+    """Download observed weather and archived forecasts of ``[start, end)`` for every city.
+
+    Observed weather is needed only before the forecast archive begins.
+    """
     store = Store(settings.data_dir)
     client = WeatherClient(settings.data_dir / "cache" / "weather")
-    observed_end = end - timedelta(days=7)
+    observed_end = min(end, FORECAST_ARCHIVE_START + OBSERVED_OVERLAP)
     try:
         observed, forecast = [], []
         for city in CITIES.values():
@@ -72,5 +77,7 @@ def update_weather(settings: Settings, start: date, end: date) -> None:
             log.info("city_ready", city=city.key)
     finally:
         client.close()
-    store.write_table("weather_observed", pl.concat(observed))
-    store.write_table("weather_forecast", pl.concat(forecast))
+    keys = ["city", "ts", "lead_days"]
+    if observed:
+        store.merge_table("weather_observed", pl.concat(observed), keys)
+    store.merge_table("weather_forecast", pl.concat(forecast), keys)

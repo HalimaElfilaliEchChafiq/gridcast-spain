@@ -1,23 +1,18 @@
 """Rolling-origin backtests with one checkpoint per refit."""
 
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from pathlib import Path
 
 import polars as pl
 import structlog
 
 from gridcast.backtest.protocol import Period, folds, forecast_rows, training_rows
-from gridcast.models.tabular import GradientBoosting, TabularModel, random_forest, ridge
+from gridcast.models.tabular import TabularModel
 
 log = structlog.get_logger()
 
 FORECAST_COLUMNS = ("zone", "ts", "day", "hour", "lead", "q0.5")
-TABULAR_MODELS: Mapping[str, Callable[[], TabularModel]] = {
-    "ridge": ridge,
-    "random_forest": random_forest,
-    "lightgbm": GradientBoosting,
-}
 
 
 def run_tabular(
