@@ -31,6 +31,9 @@ export function Picker({ label, value, options, onChange }: PickerProps) {
                 </Select.Item>
               ))}
             </Select.Viewport>
+            <Select.ScrollDownButton className="menu-more">
+              <ChevronDown size={16} aria-hidden="true" />
+            </Select.ScrollDownButton>
           </Select.Content>
         </Select.Portal>
       </Select.Root>

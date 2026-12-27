@@ -89,6 +89,21 @@ test('the backtest answers for every model it offers', async ({ page }) => {
   }
 });
 
+test('the heat map stays still while the pointer moves over it', async ({ page }) => {
+  await page.goto(`/backtest?zone=${ZONE}`);
+  await expect(page.locator('.heat')).toBeVisible();
+  const positions = await page.evaluate(async () => {
+    const seen = new Set<number>();
+    for (const cell of document.querySelectorAll('.heat-cell')) {
+      cell.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      await new Promise(requestAnimationFrame);
+      seen.add(Math.round(document.querySelector('.heat')?.getBoundingClientRect().top ?? 0));
+    }
+    return seen.size;
+  });
+  expect(positions).toBe(1);
+});
+
 test('a broken address falls back to the newest day', async ({ page }) => {
   await page.goto(`/forecast?zone=${ZONE}&day=2026-12-`);
   await expect(page.getByRole('heading', { level: 1, name: ZONE_NAME })).toBeVisible();
