@@ -1,11 +1,14 @@
 """Command line entry point."""
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Annotated
 
 import typer
+import uvicorn
 
+from gridcast import service
 from gridcast.data.pipeline import update_curves, update_weather
+from gridcast.scheduler import run_forever
 from gridcast.settings import get_settings
 from gridcast.zones import ZONES
 
@@ -44,6 +47,65 @@ def operator_forecast(
 def weather(start: str = HISTORY_START, end: str = "") -> None:
     """Download observed weather and archived weather forecasts."""
     update_weather(get_settings(), _day(start), _day(end) if end else date.today())
+
+
+@app.command()
+def data(start: str = HISTORY_START) -> None:
+    """Download everything: demand, the operator's forecast and weather."""
+    service.download(get_settings(), _day(start), date.today())
+
+
+@app.command()
+def backtest(
+    last_day: Annotated[str, typer.Option(help="Last day to forecast; default tomorrow.")] = "",
+) -> None:
+    """Replay the last two years, build the final forecast and publish it."""
+    last = _day(last_day) if last_day else None
+    service.forecast_and_publish(get_settings(), service.full_scope(), last)
+
+
+@app.command()
+def train(
+    last_day: Annotated[str, typer.Option(help="Last day to forecast; default yesterday.")] = "",
+    model: Annotated[list[str] | None, typer.Option(help="Repeat to choose models.")] = None,
+) -> None:
+    """Backtest the neural and pretrained models; best with an NVIDIA graphics card."""
+    last = _day(last_day) if last_day else date.today() - timedelta(days=1)
+    service.train(get_settings(), last, model or [])
+
+
+@app.command()
+def sample(
+    if_empty: Annotated[bool, typer.Option(help="Do nothing when forecasts exist.")] = False,
+) -> None:
+    """Quick option: download the latest weeks, train small models and publish."""
+    today = date.today()
+    settings = get_settings()
+    if if_empty and service.is_published(settings):
+        typer.echo("Forecasts are already published; nothing to do.")
+        return
+    service.download(settings, today - timedelta(days=service.SAMPLE_DAYS), today)
+    service.forecast_and_publish(settings, service.sample_scope(today), today + timedelta(days=1))
+    typer.echo("Ready. Open the dashboard to see tomorrow's forecast.")
+
+
+@app.command()
+def refresh() -> None:
+    """Daily job: download the newest data and forecast tomorrow."""
+    settings = get_settings()
+    service.refresh(settings, service.current_scope(settings, date.today()))
+
+
+@app.command()
+def schedule() -> None:
+    """Run the daily job every morning, just after the issue time."""
+    run_forever()
+
+
+@app.command()
+def serve(host: str = "127.0.0.1", port: int = 8410) -> None:
+    """Start the API and, when it has been built, the dashboard."""
+    uvicorn.run("gridcast.serving.api:app", host=host, port=port, log_level="info")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,1214 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "GridCast Spain",
+    "description": "Day-ahead electricity demand forecasts for every Spanish system.",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "summary": "Health",
+        "description": "Report that the service has forecasts to serve.",
+        "operationId": "health_api_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Health Api Health Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/zones": {
+      "get": {
+        "summary": "Zones",
+        "description": "List the electricity systems.",
+        "operationId": "zones_api_zones_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ZoneInfo"
+                  },
+                  "type": "array",
+                  "title": "Response Zones Api Zones Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/overview": {
+      "get": {
+        "summary": "Overview",
+        "description": "Compare all zones on one day; the newest one by default.",
+        "operationId": "overview_api_overview_get",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Overview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/forecast/{zone}": {
+      "get": {
+        "summary": "Forecast",
+        "description": "Return one day-ahead forecast with its intervals.",
+        "operationId": "forecast_api_forecast__zone__get",
+        "parameters": [
+          {
+            "name": "zone",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Zone"
+            }
+          },
+          {
+            "name": "day",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayForecast"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/models": {
+      "get": {
+        "summary": "Models",
+        "description": "List the models with stored backtest forecasts.",
+        "operationId": "models_api_models_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array",
+                  "title": "Response Models Api Models Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/leaderboard": {
+      "get": {
+        "summary": "Leaderboard",
+        "description": "Return the scores of every model in every zone.",
+        "operationId": "leaderboard_api_leaderboard_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ModelScore"
+                  },
+                  "type": "array",
+                  "title": "Response Leaderboard Api Leaderboard Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/backtest/{zone}": {
+      "get": {
+        "summary": "Backtest",
+        "description": "Explain where one model is wrong.",
+        "operationId": "backtest_api_backtest__zone__get",
+        "parameters": [
+          {
+            "name": "zone",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Zone"
+            }
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "default": "ensemble",
+              "title": "Model"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Backtest"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/quality/{zone}": {
+      "get": {
+        "summary": "Quality",
+        "description": "Return the completeness of the history of one zone.",
+        "operationId": "quality_api_quality__zone__get",
+        "parameters": [
+          {
+            "name": "zone",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Zone"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Quality"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scenario": {
+      "post": {
+        "summary": "Scenario",
+        "description": "Answer a what-if question.",
+        "operationId": "scenario_api_scenario_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScenarioRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scenario"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Backtest": {
+        "properties": {
+          "zone": {
+            "type": "string",
+            "title": "Zone"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End"
+          },
+          "mape": {
+            "type": "number",
+            "title": "Mape"
+          },
+          "bias": {
+            "type": "number",
+            "title": "Bias"
+          },
+          "heatmap": {
+            "items": {
+              "$ref": "#/components/schemas/HeatCell"
+            },
+            "type": "array",
+            "title": "Heatmap"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/DayError"
+            },
+            "type": "array",
+            "title": "Days"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/ErrorGroup"
+            },
+            "type": "array",
+            "title": "Groups"
+          },
+          "residuals": {
+            "items": {
+              "$ref": "#/components/schemas/ResidualBin"
+            },
+            "type": "array",
+            "title": "Residuals"
+          }
+        },
+        "type": "object",
+        "required": [
+          "zone",
+          "model",
+          "start",
+          "end",
+          "mape",
+          "bias",
+          "heatmap",
+          "days",
+          "groups",
+          "residuals"
+        ],
+        "title": "Backtest",
+        "description": "Error analysis of one model in one zone."
+      },
+      "DayError": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "mape": {
+            "type": "number",
+            "title": "Mape"
+          },
+          "holiday": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holiday"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "mape",
+          "holiday"
+        ],
+        "title": "DayError",
+        "description": "Mean error of one day."
+      },
+      "DayForecast": {
+        "properties": {
+          "zone": {
+            "type": "string",
+            "title": "Zone"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "issued_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Issued At"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "holiday": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holiday"
+          },
+          "abnormal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Abnormal"
+          },
+          "peak": {
+            "type": "number",
+            "title": "Peak"
+          },
+          "peak_hour": {
+            "type": "integer",
+            "title": "Peak Hour"
+          },
+          "energy": {
+            "type": "number",
+            "title": "Energy",
+            "description": "Forecast energy of the day, MWh"
+          },
+          "mape": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mape"
+          },
+          "operator_mape": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operator Mape"
+          },
+          "naive_mape": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Naive Mape"
+          },
+          "hours": {
+            "items": {
+              "$ref": "#/components/schemas/HourPoint"
+            },
+            "type": "array",
+            "title": "Hours"
+          }
+        },
+        "type": "object",
+        "required": [
+          "zone",
+          "day",
+          "issued_at",
+          "timezone",
+          "holiday",
+          "abnormal",
+          "peak",
+          "peak_hour",
+          "energy",
+          "mape",
+          "operator_mape",
+          "naive_mape",
+          "hours"
+        ],
+        "title": "DayForecast",
+        "description": "The forecast of one local day."
+      },
+      "ErrorGroup": {
+        "properties": {
+          "group": {
+            "type": "string",
+            "title": "Group"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "mape": {
+            "type": "number",
+            "title": "Mape"
+          },
+          "hours": {
+            "type": "integer",
+            "title": "Hours"
+          }
+        },
+        "type": "object",
+        "required": [
+          "group",
+          "label",
+          "mape",
+          "hours"
+        ],
+        "title": "ErrorGroup",
+        "description": "Mean error of one group of hours."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HeatCell": {
+        "properties": {
+          "weekday": {
+            "type": "integer",
+            "title": "Weekday"
+          },
+          "hour": {
+            "type": "integer",
+            "title": "Hour"
+          },
+          "mape": {
+            "type": "number",
+            "title": "Mape"
+          }
+        },
+        "type": "object",
+        "required": [
+          "weekday",
+          "hour",
+          "mape"
+        ],
+        "title": "HeatCell",
+        "description": "Mean error of one weekday and hour."
+      },
+      "HourPoint": {
+        "properties": {
+          "ts": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ts"
+          },
+          "hour": {
+            "type": "integer",
+            "title": "Hour"
+          },
+          "actual": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual"
+          },
+          "operator": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operator"
+          },
+          "temperature": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature"
+          },
+          "q025": {
+            "type": "number",
+            "title": "Q025"
+          },
+          "q10": {
+            "type": "number",
+            "title": "Q10"
+          },
+          "q25": {
+            "type": "number",
+            "title": "Q25"
+          },
+          "q50": {
+            "type": "number",
+            "title": "Q50"
+          },
+          "q75": {
+            "type": "number",
+            "title": "Q75"
+          },
+          "q90": {
+            "type": "number",
+            "title": "Q90"
+          },
+          "q975": {
+            "type": "number",
+            "title": "Q975"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ts",
+          "hour",
+          "actual",
+          "operator",
+          "temperature",
+          "q025",
+          "q10",
+          "q25",
+          "q50",
+          "q75",
+          "q90",
+          "q975"
+        ],
+        "title": "HourPoint",
+        "description": "One hour of a forecast with everything known about it."
+      },
+      "ModelScore": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "family": {
+            "type": "string",
+            "title": "Family"
+          },
+          "zone": {
+            "type": "string",
+            "title": "Zone"
+          },
+          "mae": {
+            "type": "number",
+            "title": "Mae"
+          },
+          "rmse": {
+            "type": "number",
+            "title": "Rmse"
+          },
+          "mape": {
+            "type": "number",
+            "title": "Mape"
+          },
+          "smape": {
+            "type": "number",
+            "title": "Smape"
+          },
+          "mase": {
+            "type": "number",
+            "title": "Mase"
+          },
+          "crps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crps"
+          },
+          "coverage_80": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage 80"
+          },
+          "coverage_95": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage 95"
+          },
+          "better_than_naive": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Better Than Naive",
+            "description": "Diebold-Mariano at 5 % against the weekly seasonal naive"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "label",
+          "family",
+          "zone",
+          "mae",
+          "rmse",
+          "mape",
+          "smape",
+          "mase",
+          "crps",
+          "coverage_80",
+          "coverage_95",
+          "better_than_naive"
+        ],
+        "title": "ModelScore",
+        "description": "One model in one zone over the evaluation year."
+      },
+      "Overview": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "first_day": {
+            "type": "string",
+            "format": "date",
+            "title": "First Day"
+          },
+          "last_day": {
+            "type": "string",
+            "format": "date",
+            "title": "Last Day"
+          },
+          "zones": {
+            "items": {
+              "$ref": "#/components/schemas/ZoneOverview"
+            },
+            "type": "array",
+            "title": "Zones"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "first_day",
+          "last_day",
+          "zones"
+        ],
+        "title": "Overview",
+        "description": "Everything on the first screen."
+      },
+      "Quality": {
+        "properties": {
+          "zone": {
+            "type": "string",
+            "title": "Zone"
+          },
+          "complete_days": {
+            "type": "integer",
+            "title": "Complete Days"
+          },
+          "total_days": {
+            "type": "integer",
+            "title": "Total Days"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/QualityDay"
+            },
+            "type": "array",
+            "title": "Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "zone",
+          "complete_days",
+          "total_days",
+          "days"
+        ],
+        "title": "Quality",
+        "description": "Completeness of one zone's history."
+      },
+      "QualityDay": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "hours": {
+            "type": "integer",
+            "title": "Hours"
+          },
+          "expected": {
+            "type": "integer",
+            "title": "Expected"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "hours",
+          "expected",
+          "status"
+        ],
+        "title": "QualityDay",
+        "description": "One local day of the history."
+      },
+      "ResidualBin": {
+        "properties": {
+          "centre": {
+            "type": "number",
+            "title": "Centre"
+          },
+          "share": {
+            "type": "number",
+            "title": "Share"
+          }
+        },
+        "type": "object",
+        "required": [
+          "centre",
+          "share"
+        ],
+        "title": "ResidualBin",
+        "description": "One bar of the error distribution."
+      },
+      "Scenario": {
+        "properties": {
+          "zone": {
+            "type": "string",
+            "title": "Zone"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "base": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Base"
+          },
+          "changed": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Changed"
+          },
+          "hours": {
+            "items": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "type": "array",
+            "title": "Hours"
+          },
+          "peak_change": {
+            "type": "number",
+            "title": "Peak Change"
+          },
+          "energy_change": {
+            "type": "number",
+            "title": "Energy Change"
+          },
+          "evening_peak_change": {
+            "type": "number",
+            "title": "Evening Peak Change"
+          }
+        },
+        "type": "object",
+        "required": [
+          "zone",
+          "day",
+          "base",
+          "changed",
+          "hours",
+          "peak_change",
+          "energy_change",
+          "evening_peak_change"
+        ],
+        "title": "Scenario",
+        "description": "The same day with and without the change."
+      },
+      "ScenarioRequest": {
+        "properties": {
+          "zone": {
+            "type": "string",
+            "title": "Zone"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "temperature_change": {
+            "type": "number",
+            "maximum": 8.0,
+            "minimum": -8.0,
+            "title": "Temperature Change",
+            "default": 0
+          },
+          "holiday": {
+            "type": "boolean",
+            "title": "Holiday",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "zone",
+          "day"
+        ],
+        "title": "ScenarioRequest",
+        "description": "What to change about a day."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "ZoneInfo": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "mape": {
+            "type": "number",
+            "title": "Mape"
+          },
+          "mase": {
+            "type": "number",
+            "title": "Mase"
+          },
+          "operator_mape": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operator Mape"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "timezone",
+          "model",
+          "mape",
+          "mase",
+          "operator_mape"
+        ],
+        "title": "ZoneInfo",
+        "description": "One electricity system."
+      },
+      "ZoneOverview": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "peak": {
+            "type": "number",
+            "title": "Peak"
+          },
+          "peak_hour": {
+            "type": "integer",
+            "title": "Peak Hour"
+          },
+          "energy": {
+            "type": "number",
+            "title": "Energy"
+          },
+          "versus_normal": {
+            "type": "number",
+            "title": "Versus Normal",
+            "description": "Forecast energy against the seasonal normal, percent"
+          },
+          "yesterday_mape": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yesterday Mape"
+          },
+          "shape": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Shape"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "peak",
+          "peak_hour",
+          "energy",
+          "versus_normal",
+          "yesterday_mape",
+          "shape"
+        ],
+        "title": "ZoneOverview",
+        "description": "The next day of one zone compared with what is normal for the season."
+      }
+    }
+  }
+}

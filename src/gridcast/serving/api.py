@@ -8,9 +8,11 @@ from typing import Annotated
 
 import numpy as np
 import structlog
-from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, status
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.types import Scope
 
 from gridcast.serving import schemas as s
 from gridcast.serving.repository import NotPublishedError, Repository, open_repository
@@ -176,7 +178,24 @@ def scenario(request: s.ScenarioRequest, repo: Repo, engine: Engine) -> s.Scenar
     )
 
 
-def mount_dashboard(folder: Path) -> None:
+class Dashboard(StaticFiles):
+    """The built dashboard; unknown paths open the app, which has its own router."""
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        """Return the file, or the app itself for the address of a page."""
+        try:
+            return await super().get_response(path, scope)
+        except StarletteHTTPException as error:
+            is_page = "." not in path.rsplit("/", 1)[-1] and not path.startswith("api")
+            if error.status_code != status.HTTP_404_NOT_FOUND or not is_page:
+                raise
+            return await super().get_response("index.html", scope)
+
+
+def mount_dashboard(target: FastAPI, folder: Path) -> None:
     """Serve the built dashboard next to the API when it exists."""
-    if folder.is_dir():
-        app.mount("/", StaticFiles(directory=folder, html=True), name="dashboard")
+    if (folder / "index.html").is_file():
+        target.mount("/", Dashboard(directory=folder, html=True), name="dashboard")
+
+
+mount_dashboard(app, get_settings().dashboard_dir)
