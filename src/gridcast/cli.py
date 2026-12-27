@@ -85,6 +85,23 @@ def train(
     service.train(get_settings(), last, model or [])
 
 
+@app.command("week-ahead")
+def week_ahead(
+    last_day: Annotated[str, typer.Option(help="Last day to forecast; default yesterday.")] = "",
+) -> None:
+    """Replay a year of weekly forecasts of daily demand and print the errors."""
+    last = _day(last_day) if last_day else date.today() - timedelta(days=1)
+    typer.echo(service.week_ahead_scores(get_settings(), last))
+
+
+@app.command()
+def scores(
+    metric: Annotated[str, typer.Option(help="mape, mase, rmse, crps or coverage_80.")] = "mape",
+) -> None:
+    """Print the error of every model in every system, best model first."""
+    typer.echo(service.score_matrix(get_settings(), metric))
+
+
 @app.command()
 def sample(
     if_empty: Annotated[bool, typer.Option(help="Do nothing when forecasts exist.")] = False,

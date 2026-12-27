@@ -11,6 +11,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from gridcast import scheduler, service
+from gridcast.backtest.protocol import Period
+from gridcast.backtest.week_ahead import ISSUE_WEEKDAY, run_week_ahead, score_week_ahead
 from gridcast.serving import api
 from gridcast.serving.export import export_static
 from gridcast.serving.repository import PUBLISH_MARKER, open_repository
@@ -154,6 +156,21 @@ def test_the_static_export_answers_like_the_server(
         (tmp_path / f"scenario/national/{LAST_FORECAST}.json").read_text(encoding="utf-8")
     )
     assert factors["0"] == [1.0] * 24
+
+
+def test_scores_are_printed_per_system(published: Settings) -> None:
+    text = service.score_matrix(published, "mase")
+    for word in ("national", "tenerife", "GridCast ensemble", "Same hour last week"):
+        assert word in text
+
+
+def test_weekly_forecasts_are_replayed_for_every_lead(published: Settings) -> None:
+    period = Period(date(2025, 11, 3), date(2025, 11, 17))
+    table = run_week_ahead(published.data_dir, date(2025, 8, 20), period)
+    assert table["lead"].unique().sort().to_list() == list(range(1, 8))
+    assert set(table["issue"].dt.weekday().to_list()) == {ISSUE_WEEKDAY + 1}
+    scores = score_week_ahead(table)
+    assert (scores["mape"] < 3).all()
 
 
 def test_scope_follows_the_stored_history(published: Settings) -> None:

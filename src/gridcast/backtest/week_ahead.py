@@ -15,15 +15,17 @@ from gridcast.backtest.dataset import build_dataset
 from gridcast.backtest.metrics import mape
 from gridcast.backtest.protocol import Period
 from gridcast.backtest.run import run_tabular
+from gridcast.data.store import Store
 from gridcast.features.build import TARGET
-from gridcast.models.tabular import GradientBoosting, PerZone, TabularModel, ridge
+from gridcast.models.hybrid import LinearStart
+from gridcast.models.tabular import PerZone, TabularModel, ridge
 
 LEADS = range(1, 8)
 ISSUE_WEEKDAY = 0
 REFIT_DAYS = 28
 MEMBERS: Mapping[str, Callable[[], TabularModel]] = {
     "ridge": ridge,
-    "lightgbm_zone": lambda: PerZone(GradientBoosting),
+    "linear_trees": lambda: PerZone(LinearStart),
 }
 
 
@@ -39,7 +41,7 @@ def daily_mean(table: pl.DataFrame, column: str) -> pl.DataFrame:
 
 def run_lead(root: Path, first_day: date, period: Period, lead: int) -> pl.DataFrame:
     """Return daily actuals, forecasts and the seasonal naive for one lead time."""
-    features = build_dataset(root, first_day, period.end, lead)
+    features = build_dataset(root, first_day, period.end, lead, Store(root).zones("demand"))
     folder = root / "backtest" / "week_ahead" / f"lead={lead}"
     paths = [
         run_tabular(name, make, features, period, folder, REFIT_DAYS)
@@ -61,6 +63,13 @@ def run_lead(root: Path, first_day: date, period: Period, lead: int) -> pl.DataF
     return daily.rename({"a": "forecast", TARGET: "actual"}).with_columns(
         lead=pl.lit(lead, pl.Int32), issue=pl.col("day") - timedelta(days=lead)
     )
+
+
+def run_week_ahead(root: Path, first_day: date, period: Period) -> pl.DataFrame:
+    """Replay every weekly issue of the period and store the daily forecasts."""
+    table = pl.concat([run_lead(root, first_day, period, lead) for lead in LEADS])
+    table.write_parquet(root / "backtest" / "week_ahead" / "daily.parquet")
+    return table
 
 
 def score_week_ahead(table: pl.DataFrame) -> pl.DataFrame:

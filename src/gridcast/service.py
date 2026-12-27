@@ -21,6 +21,7 @@ from gridcast.backtest.pipeline import (
     stored_forecasts,
 )  # fmt: skip
 from gridcast.backtest.protocol import Period
+from gridcast.backtest.week_ahead import run_week_ahead, score_week_ahead
 from gridcast.data.pipeline import update_curves, update_weather
 from gridcast.data.store import Store
 from gridcast.models.tabular import GradientBoosting
@@ -138,6 +139,27 @@ def forecast_and_publish(settings: Settings, scope: Scope, last_day: date | None
     everything = {name: table.filter(within) for name, table in everything.items()}
     publish(root, everything, features, shown, GradientBoosting())
     log.info("published", first=str(shown.start), last=str(last), members=list(members))
+
+
+def _printed(table: pl.DataFrame) -> str:
+    with pl.Config(tbl_rows=-1, tbl_cols=-1, float_precision=2, tbl_hide_dataframe_shape=True):
+        return str(table)
+
+
+def score_matrix(settings: Settings, metric: str) -> str:
+    """Return the published scores as text: one row per model, one column per system."""
+    table = pl.read_parquet(settings.data_dir / "app" / "scores.parquet")
+    order = [zone for zone in ZONES if zone in set(table["zone"])]
+    wide = table.pivot("zone", index="label", values=metric).select("label", *order)
+    return _printed(wide.sort(order[0], nulls_last=True))
+
+
+def week_ahead_scores(settings: Settings, last_day: date) -> str:
+    """Replay the weekly forecasts of the last year and return their errors as text."""
+    end = last_day + timedelta(days=1)
+    period = Period(end - timedelta(days=EVALUATION_DAYS), end)
+    table = run_week_ahead(settings.data_dir, full_scope().first_day, period)
+    return _printed(score_week_ahead(table))
 
 
 def operator_table(settings: Settings) -> dict[str, pl.DataFrame]:

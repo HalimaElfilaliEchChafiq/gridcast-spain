@@ -78,6 +78,8 @@ def test_the_other_commands_start(calls: list[tuple], monkeypatch: pytest.Monkey
     run("refresh")
     run("schedule")
     run("serve", "--port", "9000")
+    monkeypatch.setattr(cli.service, "week_ahead_scores", lambda _, last: f"until {last}")
+    assert "until 2025-12-25" in run("week-ahead", "--last-day", "2025-12-25")
     assert calls[0] == ("refresh", "scope")
     assert calls[1] == ("schedule",)
     assert calls[2][1]["port"] == 9000
