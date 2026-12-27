@@ -55,5 +55,5 @@ depends on the machine:
 
 - The models know demand as it is published. Self-consumption behind the meter is invisible to them
   except through its effect on demand.
-- Very small systems, such as El Hierro, have a noisy series: a few customers can move the curve.
+- The smallest systems, such as El Hierro, have a noisy series: a few customers can move the curve.
 - Unusual days without a precedent, such as the day after the blackout of April 2025, stay hard.

@@ -4,7 +4,7 @@
 
 You need Git, [uv](https://docs.astral.sh/uv/) and, for the dashboard, Node.js 24 with pnpm 11.
 
-```
+```sh
 uv sync
 uv run pre-commit install
 cd web
@@ -13,7 +13,7 @@ pnpm install
 
 ## Before you commit
 
-```
+```sh
 uv run ruff format
 uv run ruff check
 uv run mypy

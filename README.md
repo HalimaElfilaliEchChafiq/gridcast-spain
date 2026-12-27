@@ -29,7 +29,7 @@ whole year, one day at a time, with only the data that existed on each morning.
   uses anything published after the forecast is issued, including measured weather.
 - **Checked data.** Every local day must have 23, 24 or 25 hours. Gaps are flagged and never filled
   with zeros. Abnormal days, such as the blackout of 28 April 2025, are kept out of training.
-- **A fair contest.** Simple guesses, statistical models, linear models, boosted trees, neural
+- **A fair contest.** Repeating last week, statistical models, linear models, boosted trees, neural
   networks and pretrained models follow the same rules, and significance tests compare them.
 - **Calibrated intervals.** The 50, 80 and 95 % bands are adjusted with recent errors, and their real
   coverage is published.
@@ -69,14 +69,14 @@ Start Docker Desktop and wait until it says that the engine is running.
 
 ### 2. Get the code
 
-```
+```sh
 git clone https://github.com/HalimaElfilaliEchChafiq/gridcast-spain.git
 cd gridcast-spain
 ```
 
 ### 3. Start
 
-```
+```sh
 docker compose up --build
 ```
 
@@ -85,7 +85,7 @@ docker compose up --build
 The first start does three things: it builds the image, downloads the latest 100 days of public
 data, and trains two small models. When it is finished you see these lines:
 
-```
+```text
 sample-1     | Ready. Open the dashboard to see tomorrow's forecast.
 app-1        | INFO:     Uvicorn running on http://0.0.0.0:8410 (Press CTRL+C to quit)
 ```
@@ -107,7 +107,7 @@ The sample learns from 100 days only, so its errors are larger than the results 
 
 ### 5. Stop or start again
 
-```
+```sh
 docker compose down        # stop and keep the data
 docker compose down -v     # stop and delete the data
 ```
@@ -125,7 +125,7 @@ it and prepares it.
 
 **Full option.** Run the download, then the backtest, then start the application:
 
-```
+```sh
 docker compose --profile full run --rm data
 docker compose --profile full run --rm backtest
 docker compose up
@@ -161,7 +161,7 @@ The neural and pretrained models need an NVIDIA card with 8 GB of memory, a curr
 [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html).
 On Windows, Docker Desktop passes the card to containers through WSL 2.
 
-```
+```sh
 docker compose --profile full run --rm data
 docker compose --profile gpu run --rm --build train
 docker compose --profile full run --rm backtest
@@ -179,7 +179,7 @@ You need [uv](https://docs.astral.sh/uv/getting-started/installation/),
 
 Windows PowerShell:
 
-```
+```powershell
 powershell -ExecutionPolicy Bypass -File scripts/setup.ps1
 uv run gridcast sample
 uv run gridcast serve
@@ -187,7 +187,7 @@ uv run gridcast serve
 
 macOS or Linux (macOS also needs `brew install libomp`):
 
-```
+```sh
 make setup
 uv run gridcast sample
 uv run gridcast serve
@@ -215,7 +215,7 @@ Open <http://127.0.0.1:8410>. `uv run gridcast --help` lists every command.
 
 ## Testing and quality
 
-```
+```sh
 powershell -ExecutionPolicy Bypass -File scripts/test.ps1     # Windows
 make test                             # macOS or Linux
 ```
@@ -229,7 +229,7 @@ accessibility checks. [CONTRIBUTING.md](CONTRIBUTING.md) explains the rules.
 
 ## Project structure
 
-```
+```text
 src/gridcast/
   data/        downloads, checks and storage
   features/    one table of inputs with the issue-time cutoff

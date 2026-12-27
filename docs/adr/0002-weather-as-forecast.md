@@ -5,7 +5,7 @@ Date checked: 2026-12-26. Status: accepted.
 ## Context
 
 Demand depends on temperature and sunshine. Tomorrow's measured temperature does not exist when the
-forecast is issued, yet most public notebooks use it.
+forecast is issued, yet using it is a common shortcut.
 
 ## Options considered
 

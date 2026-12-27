@@ -66,7 +66,7 @@ The backtester only knows these two interfaces. A new model is one entry in `TAB
 
 ## Storage
 
-```
+```text
 data/
   demand/zone=<zone>/year=<year>/part.parquet
   operator_forecast/zone=<zone>/year=<year>/part.parquet

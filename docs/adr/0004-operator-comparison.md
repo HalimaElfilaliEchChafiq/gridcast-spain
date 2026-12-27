@@ -5,7 +5,7 @@ Date checked: 2026-12-27. Status: accepted.
 ## Context
 
 The natural benchmark is the forecast of the grid operator. The public curve called "forecast" on
-its demand page is very accurate, so we checked when it is made.
+its demand page is accurate, so we checked when it is made.
 
 On 28 April 2025 mainland Spain lost its supply at 12:33. A forecast made the day before cannot know
 that. The published curve does: it falls together with demand from the next hour on, and it stays
