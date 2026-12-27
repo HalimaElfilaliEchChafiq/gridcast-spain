@@ -19,6 +19,9 @@ Option 2 for every hour since its archive starts (January 2024). Older hours use
 and may only be used for training. For each target hour the feature builder picks the smallest lead
 whose publication time, plus six hours for the model run, is earlier than the issue time.
 
+The archive ends seven days ahead. For the seventh day of a week-ahead forecast most hours are not
+published yet, so they take the forecast of the same hour one day earlier.
+
 Each zone averages several cities by population: people use heating and air conditioning where they
 live, not at the geographic centre.
 

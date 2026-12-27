@@ -17,8 +17,8 @@ it must run without an account.
 ## Decision
 
 Option 3. Days are requested one by one in local time, which rules out the usual pagination error
-of losing the last day of every month. Every raw answer is cached, so a second run downloads
-nothing twice.
+of losing the last day of every month. Raw answers are cached once they are final: a complete
+day after ten days, a day with a gap after sixty. A second run downloads nothing twice.
 
 A day counts as complete when it has 23, 24 or 25 local hours, depending on the clock change.
 Incomplete days are requested again and stay flagged when the source has a gap. Missing hours are

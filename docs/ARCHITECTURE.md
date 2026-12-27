@@ -32,7 +32,8 @@ Three public sources feed it. None of them needs an account.
 
 ## The life of a forecast
 
-1. The scheduler downloads the latest ten days again. The source may still correct them.
+1. The scheduler downloads everything since ten days before the newest stored day. The source may
+   still correct recent days, and a pause of the scheduler leaves no gap.
 2. Demand is validated: no duplicates, plausible range for the zone, 23, 24 or 25 local hours per day.
    Gaps stay gaps.
 3. The feature builder makes one row for each hour of tomorrow. `issue_time()` is the cutoff; anything
@@ -45,6 +46,13 @@ Three public sources feed it. None of them needs an account.
    ([ADR 0006](adr/0006-combination-and-intervals.md)).
 6. The publisher writes Parquet tables and, last, a marker file. The API notices the new marker and
    loads the tables again without a restart.
+
+Finished folds are reused only when nothing they depend on has changed. The file name of each fold
+carries a digest of the demand it could see, the settings of the model and, for combined models, the
+forecasts it reads.
+
+Scores compare models on the same hours: an hour counts only when every model of that system has
+forecast it, and a model with less than 98 % of the hours is left out of the ranking.
 
 ## Two kinds of models, two interfaces
 
@@ -64,7 +72,7 @@ data/
   operator_forecast/zone=<zone>/year=<year>/part.parquet
   weather_observed.parquet, weather_forecast.parquet
   cache/          raw answers of the sources
-  backtest/       one file per model, plus one checkpoint per fold
+  backtest/       one file per model, plus one file per finished fold
   app/            what the API reads
   reports/        completeness per zone
 ```

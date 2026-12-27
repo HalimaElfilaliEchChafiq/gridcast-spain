@@ -167,7 +167,9 @@ docker compose --profile gpu run --rm --build train
 docker compose --profile full run --rm backtest
 ```
 
-When the pretrained forecasts are there, the backtest uses the best ensemble without any setting.
+When the pretrained forecasts reach tomorrow, the backtest uses the best ensemble without any setting.
+The daily refresh runs on the processor. To publish the best ensemble every day, run `train` and
+`backtest` after the download each morning.
 [PERFORMANCE.md](docs/PERFORMANCE.md) compares the card with the processor.
 
 ## Optional: development without Docker
@@ -216,6 +218,9 @@ Open <http://127.0.0.1:8410>. `uv run gridcast --help` lists every command.
 powershell -File scripts/test.ps1     # Windows
 make test                             # macOS or Linux
 ```
+
+The coverage figure leaves out four modules that need PyTorch or statsforecast; `tests/training` checks
+the scaling of the neural networks in the training environment.
 
 This runs the formatter, the linters, strict type checks, the security scan and every test. The CI adds
 a scan of the containers, a scan of the whole history for secrets, and user journeys in a browser with
