@@ -13,6 +13,6 @@ RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-default-grou
 COPY src/ src/
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-default-groups --group train --no-editable
 ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1 GRIDCAST_DATA_DIR=/data
-USER gridcast
+USER 10001
 HEALTHCHECK NONE
 CMD ["gridcast", "train"]

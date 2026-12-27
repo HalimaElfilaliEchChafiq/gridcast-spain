@@ -30,7 +30,7 @@ ENV PATH=/app/.venv/bin:$PATH \
   PYTHONUNBUFFERED=1 \
   GRIDCAST_DATA_DIR=/data \
   GRIDCAST_DASHBOARD_DIR=/app/dashboard
-USER gridcast
+USER 10001
 EXPOSE 8410
 HEALTHCHECK --interval=10s --timeout=4s --start-period=20s --retries=6 \
   CMD ["python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8410/api/health', timeout=3)"]
