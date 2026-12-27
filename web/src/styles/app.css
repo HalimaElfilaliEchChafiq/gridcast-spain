@@ -47,6 +47,14 @@ input {
 button {
   cursor: pointer;
 }
+a,
+button,
+input {
+  touch-action: manipulation;
+}
+table {
+  font-variant-numeric: tabular-nums;
+}
 button:disabled {
   cursor: not-allowed;
 }
@@ -401,6 +409,7 @@ kbd {
 .palette [cmdk-list] {
   max-block-size: 52vh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: var(--space-2);
 }
 .palette [cmdk-group-heading] {
