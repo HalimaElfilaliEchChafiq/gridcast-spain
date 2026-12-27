@@ -947,6 +947,7 @@ button.legend-item:disabled {
   transform: skewX(-20deg);
 }
 .table-note {
+  margin-block-start: var(--space-3);
   max-inline-size: 90ch;
   color: var(--ink-3);
   font-size: var(--text-s);

@@ -106,9 +106,9 @@ export function LeaderboardPage() {
       <header className="page-head">
         <h1>Leaderboard, {name}</h1>
         <p>
-          Every model, same days, same rules. MASE below 1.00 beats repeating last week. Only the
-          published forecasts have an 80% range. The grid operator keeps revising its curve during
-          the day, so it knows more than the models do.
+          Every model, same days, same rules. A MASE of 1.00 is what repeating last week cost in the
+          year before. Only the published forecasts have an 80% range. The grid operator keeps
+          revising its curve during the day, so it knows more than the models do.
         </p>
       </header>
       <Loaded query={query} skeleton={<Skeleton className="skeleton-page" />}>
