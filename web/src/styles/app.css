@@ -1366,6 +1366,9 @@ button.legend-item:disabled {
   .scores {
     min-inline-size: 0;
   }
+  .scores td {
+    padding-block: var(--space-1);
+  }
   .map-label {
     font-size: 27px;
   }
