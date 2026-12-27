@@ -765,6 +765,11 @@
             "type": "string",
             "title": "Zone"
           },
+          "hours": {
+            "type": "integer",
+            "title": "Hours",
+            "description": "Hours that every model of the zone has forecast"
+          },
           "mae": {
             "type": "number",
             "title": "Mae"
@@ -837,6 +842,7 @@
           "label",
           "family",
           "zone",
+          "hours",
           "mae",
           "rmse",
           "mape",
@@ -1176,7 +1182,7 @@
             "title": "Versus Normal",
             "description": "Forecast energy against the seasonal normal, percent"
           },
-          "yesterday_mape": {
+          "latest_mape": {
             "anyOf": [
               {
                 "type": "number"
@@ -1185,7 +1191,20 @@
                 "type": "null"
               }
             ],
-            "title": "Yesterday Mape"
+            "title": "Latest Mape",
+            "description": "Error of the newest day with complete demand"
+          },
+          "latest_day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Day"
           },
           "shape": {
             "items": {
@@ -1203,7 +1222,8 @@
           "peak_hour",
           "energy",
           "versus_normal",
-          "yesterday_mape",
+          "latest_mape",
+          "latest_day",
           "shape"
         ],
         "title": "ZoneOverview",

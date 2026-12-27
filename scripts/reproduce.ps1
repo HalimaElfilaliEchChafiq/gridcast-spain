@@ -6,6 +6,7 @@ Set-Location (Split-Path $PSScriptRoot)
 $steps = @({ uv run gridcast data })
 if (-not $Cpu) {
     $steps += { .venv-train/Scripts/python.exe -m gridcast.cli train --last-day $LastDay }
+    $steps += { .venv-train/Scripts/python.exe -m gridcast.cli compare --last-day $LastDay }
 }
 $steps += @(
     { uv run gridcast backtest --last-day $LastDay },

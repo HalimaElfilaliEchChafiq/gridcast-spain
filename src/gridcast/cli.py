@@ -79,12 +79,24 @@ def backtest(
 
 @app.command()
 def train(
-    last_day: Annotated[str, typer.Option(help="Last day to forecast; default yesterday.")] = "",
+    last_day: Annotated[str, typer.Option(help="Last day to forecast; default tomorrow.")] = "",
     model: Annotated[list[str] | None, typer.Option(help="Repeat to choose models.")] = None,
 ) -> None:
     """Backtest the neural and pretrained models; best with an NVIDIA graphics card."""
-    last = _day(last_day) if last_day else date.today() - timedelta(days=1)
-    service.train(get_settings(), last, model or [])
+    settings = get_settings()
+    last = _day(last_day) if last_day else service.last_forecast_day(settings)
+    service.train(settings, last, model or [])
+
+
+@app.command()
+def compare(
+    last_day: Annotated[str, typer.Option(help="Last day to forecast; default tomorrow.")] = "",
+    model: Annotated[list[str] | None, typer.Option(help="Repeat to choose models.")] = None,
+) -> None:
+    """Backtest the reference models that only appear in the leaderboard."""
+    settings = get_settings()
+    last = _day(last_day) if last_day else service.last_forecast_day(settings)
+    service.compare(settings, last, model or [])
 
 
 @app.command("week-ahead")

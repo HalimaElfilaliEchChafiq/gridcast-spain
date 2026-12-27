@@ -31,6 +31,9 @@ def test_health_names_the_newest_forecast(client: TestClient) -> None:
     answer = client.get("/api/health")
     assert answer.json() == {"status": "ok", "newest_day": str(LAST_FORECAST)}
     assert answer.headers["X-Content-Type-Options"] == "nosniff"
+    assert answer.headers["Cache-Control"] == "no-store"
+    assert "max-age" in client.get("/api/overview").headers["Cache-Control"]
+    assert client.get("/api/forecast/atlantis").headers["Cache-Control"] == "no-store"
 
 
 def test_a_missing_publication_is_explained(tmp_path, monkeypatch) -> None:
@@ -73,6 +76,9 @@ def test_unknown_zone_and_day_answer_404(client: TestClient) -> None:
 def test_overview_lists_every_published_system(client: TestClient) -> None:
     body = client.get("/api/overview").json()
     assert {z["key"] for z in body["zones"]} == set(SIZES)
+    # Today is still incomplete, so the newest error is the one of yesterday.
+    assert {z["latest_day"] for z in body["zones"]} == {str(TODAY - timedelta(days=1))}
+    assert all(z["latest_mape"] > 0 for z in body["zones"])
     for zone in body["zones"]:
         assert abs(zone["versus_normal"]) < 30
         assert zone["peak"] == pytest.approx(max(zone["shape"]), rel=0.01)
@@ -193,13 +199,17 @@ def test_daily_job_runs_after_the_issue_time_and_survives_a_failure(monkeypatch)
     assert calls == [1]
 
 
-def test_refresh_downloads_recent_days_and_forecasts_tomorrow(monkeypatch) -> None:
+@pytest.mark.parametrize("pause", [0, 40])
+def test_refresh_downloads_every_day_since_the_newest_one(monkeypatch, pause: int) -> None:
     seen = {}
+    newest = date.today() - timedelta(days=pause)
+    monkeypatch.setattr(service, "newest_complete_day", lambda _root: newest)
     monkeypatch.setattr(service, "download", lambda _s, start, today: seen.update(a=(start, today)))
     monkeypatch.setattr(
         service, "forecast_and_publish", lambda _s, _scope, last: seen.update(last=last)
     )
     service.refresh(Settings(_env_file=None), service.sample_scope(date.today()))
     start, today = seen["a"]
-    assert (today - start).days == service.REFRESH_DAYS
+    assert (newest - start).days == service.REFRESH_DAYS
+    assert today >= newest
     assert seen["last"] == today + timedelta(days=1)

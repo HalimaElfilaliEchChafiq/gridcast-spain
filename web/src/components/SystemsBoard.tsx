@@ -45,9 +45,9 @@ export function SystemsBoard() {
                   <span className="board-name">
                     {item.name}
                     <small>
-                      {item.yesterday_mape === null
+                      {item.latest_mape === null
                         ? 'no actuals yet'
-                        : `${percent(item.yesterday_mape)} error the day before`}
+                        : `${percent(item.latest_mape)} latest error`}
                     </small>
                   </span>
                   <Sparkline values={item.shape} />

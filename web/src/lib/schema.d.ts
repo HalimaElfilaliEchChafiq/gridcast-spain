@@ -353,6 +353,11 @@ export interface components {
             family: string;
             /** Zone */
             zone: string;
+            /**
+             * Hours
+             * @description Hours that every model of the zone has forecast
+             */
+            hours: number;
             /** Mae */
             mae: number;
             /** Rmse */
@@ -540,8 +545,13 @@ export interface components {
              * @description Forecast energy against the seasonal normal, percent
              */
             versus_normal: number;
-            /** Yesterday Mape */
-            yesterday_mape: number | null;
+            /**
+             * Latest Mape
+             * @description Error of the newest day with complete demand
+             */
+            latest_mape: number | null;
+            /** Latest Day */
+            latest_day: string | null;
             /** Shape */
             shape: number[];
         };

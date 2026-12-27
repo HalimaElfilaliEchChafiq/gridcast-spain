@@ -40,6 +40,8 @@ EVALUATION_DAYS = 365
 # Chosen on the validation year. The first group needs the forecasts of `gridcast train`.
 BEST_MEMBERS = ("hybrid", "hybrid_zone", "chronos2_tuned")
 CPU_MEMBERS = ("ridge", "lightgbm_zone", "linear_trees")
+CPU_MODEL = "ensemble_cpu"
+COMPARED = ("random_forest", "lightgbm", "catboost")
 SAMPLE_MEMBERS = ("ridge", "lightgbm")
 SAMPLE_DAYS = 100
 SAMPLE_BACKTEST_DAYS = 50
@@ -100,6 +102,20 @@ def train(settings: Settings, last_day: date, names: Sequence[str]) -> None:
     run_sequence_models(settings.data_dir, period, history, names or tuple(SEQUENCE))
 
 
+def compare(settings: Settings, last_day: date, names: Sequence[str]) -> None:
+    """Backtest the tabular models that only appear in the leaderboard, over the scored year."""
+    end = last_day + timedelta(days=1)
+    zones = Store(settings.data_dir).zones("demand")
+    features = build_dataset(settings.data_dir, full_scope().first_day, end, zones=zones)
+    period = Period(_anchored(last_day, EVALUATION_DAYS), end)
+    run_tabular_models(settings.data_dir, features, period, names or COMPARED)
+
+
+def last_forecast_day(settings: Settings) -> date:
+    """Return tomorrow, seen from the newest complete day in the store."""
+    return newest_complete_day(settings.data_dir) + timedelta(days=2)
+
+
 def is_published(settings: Settings) -> bool:
     """Tell whether the dashboard already has something to show."""
     return (settings.data_dir / "app" / "forecasts.parquet").exists()
@@ -109,7 +125,14 @@ def choose_members(root: Path, scope: Scope, last_day: date) -> Sequence[str]:
     """Return the best ensemble when its pretrained parts reach the last day."""
     needed = (PRETRAINED_SOURCE, *(m for m in BEST_MEMBERS if m not in TABULAR))
     ready = all(newest_forecast(root, name) == last_day for name in needed)
-    return BEST_MEMBERS if ready and scope.members == CPU_MEMBERS else scope.members
+    if scope.members != CPU_MEMBERS:
+        return scope.members
+    if not ready:
+        log.warning(
+            "pretrained_forecasts_missing", last_day=str(last_day), used=list(CPU_MEMBERS),
+            hint="run `gridcast train` first for the best ensemble",
+        )  # fmt: skip
+    return BEST_MEMBERS if ready else CPU_MEMBERS
 
 
 def forecast_and_publish(settings: Settings, scope: Scope, last_day: date | None = None) -> None:
@@ -119,18 +142,24 @@ def forecast_and_publish(settings: Settings, scope: Scope, last_day: date | None
     not reach the last day, the models that run on any processor take over.
     """
     root = settings.data_dir
-    last = last_day or newest_complete_day(root) + timedelta(days=2)
+    last = last_day or last_forecast_day(settings)
     zones = Store(root).zones("demand")
     features = build_dataset(root, scope.first_day, last + timedelta(days=1), zones=zones)
     period = Period(_anchored(last, scope.replay_days), last + timedelta(days=1))
     chosen = choose_members(root, scope, last)
     run_tabular_models(root, features, period, [m for m in chosen if m in TABULAR])
-    tables = {k: v for k, v in stored_forecasts(root).items() if k != FINAL_MODEL}
+    results = (FINAL_MODEL, CPU_MODEL)
+    tables = {k: v for k, v in stored_forecasts(root).items() if k not in results}
     replayed = pl.col("day").is_between(period.start, period.end, closed="left")
     members = {name: tables[name].filter(replayed) for name in chosen}
     final, weights = combine(members, features)
     store_forecasts(root, FINAL_MODEL, final)
     Store(root).write_table("ensemble_weights", weights)
+    if chosen == BEST_MEMBERS and set(CPU_MEMBERS) <= set(tables):
+        # The version for computers without a graphics card, for comparison.
+        smaller = {name: tables[name].filter(replayed) for name in CPU_MEMBERS}
+        tables[CPU_MODEL] = combine(smaller, features)[0]
+        store_forecasts(root, CPU_MODEL, tables[CPU_MODEL])
     shown = Period(last - timedelta(days=scope.evaluation_days - 1), last + timedelta(days=1))
     within = pl.col("day").is_between(shown.start, shown.end, closed="left")
     everything = {
@@ -182,7 +211,11 @@ def operator_table(settings: Settings) -> dict[str, pl.DataFrame]:
 
 
 def refresh(settings: Settings, scope: Scope) -> None:
-    """Run the daily job: newest data in, tomorrow's forecast out."""
+    """Run the daily job: newest data in, tomorrow's forecast out.
+
+    The download starts ten days before the newest stored day, so a pause leaves no gap.
+    """
     today = datetime.now(ZONES["peninsula"].tz).date()
-    download(settings, today - timedelta(days=REFRESH_DAYS), today)
+    start = newest_complete_day(settings.data_dir) - timedelta(days=REFRESH_DAYS)
+    download(settings, start, today)
     forecast_and_publish(settings, scope, today + timedelta(days=1))

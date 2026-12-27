@@ -25,9 +25,11 @@ from gridcast.timeutil import date_range, expected_hours
 from gridcast.zones import ZONES
 
 SIGNIFICANCE = 0.05
+MIN_COVERAGE = 0.98
 OPERATOR = "operator"
 MODEL_CARDS: Mapping[str, tuple[str, str]] = {
     FINAL_MODEL: ("GridCast ensemble", "weighted combination"),
+    "ensemble_cpu": ("GridCast without graphics card", "weighted combination"),
     OPERATOR: ("Grid operator", "revised during the day itself"),
     NAIVE_MODEL: ("Same hour last week", "simple guess"),
     "seasonal_naive_day": ("Newest complete day", "simple guess"),
@@ -51,10 +53,48 @@ MODEL_CARDS: Mapping[str, tuple[str, str]] = {
 }
 
 
+def on_common_hours(
+    forecasts: Mapping[str, pl.DataFrame], actuals: pl.DataFrame, period: Period
+) -> dict[str, pl.DataFrame]:
+    """Keep the hours that every model of a zone has forecast, so that scores are comparable.
+
+    A model that misses more than a few hours of the period in a zone is left out there, instead of
+    shortening the comparison for the others.
+    """
+    known = actuals.drop_nulls(TARGET).filter(
+        pl.col("day").is_between(period.start, period.end, closed="left")
+    )
+    expected = known.group_by("zone").agg(expected=pl.len())
+    kept = {}
+    for name, table in forecasts.items():
+        valid = table.filter(pl.col("q0.5").is_not_null() & pl.col("q0.5").is_not_nan())
+        covered = (
+            valid.join(known, on=["zone", "ts"], how="semi")
+            .group_by("zone")
+            .len()
+            .join(expected, on="zone")
+            .filter(pl.col("len") >= MIN_COVERAGE * pl.col("expected"))
+        )
+        kept[name] = valid.join(covered, on="zone", how="semi")
+    zones = {name: set(table["zone"].unique()) for name, table in kept.items()}
+    shared = known.select("zone", "ts")
+    for name, table in kept.items():
+        other = ~pl.col("zone").is_in(list(zones[name]))
+        shared = pl.concat(
+            [shared.filter(other), shared.join(table, on=["zone", "ts"], how="semi")]
+        )
+    return {
+        name: table.join(shared, on=["zone", "ts"], how="semi")
+        for name, table in kept.items()
+        if zones[name]
+    }
+
+
 def score_table(
     forecasts: Mapping[str, pl.DataFrame], actuals: pl.DataFrame, period: Period
 ) -> pl.DataFrame:
     """Score every model in every zone and test it against the weekly seasonal naive."""
+    forecasts = on_common_hours(forecasts, actuals, period)
     naive = forecasts[NAIVE_MODEL]
     parts = []
     for name, table in forecasts.items():
@@ -75,7 +115,7 @@ def score_table(
         label, family = MODEL_CARDS[name]
         parts.append(
             scored.select(
-                "zone", "mae", "rmse", "mape", "smape", "mase", "crps", "coverage_80",
+                "zone", "hours", "mae", "rmse", "mape", "smape", "mase", "crps", "coverage_80",
                 "coverage_95", "better_than_naive", model=pl.lit(name), label=pl.lit(label),
                 family=pl.lit(family),
             )

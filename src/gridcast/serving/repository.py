@@ -33,6 +33,7 @@ SEASONS = {
     for month in months
 }
 MAJOR_HOLIDAY = 0.5
+LOOK_BACK_DAYS = 7
 
 
 class NotPublishedError(LookupError):
@@ -134,7 +135,7 @@ class Repository:
             median = table["q0.5"].to_numpy()
             peak = int(np.argmax(median))
             normal = self._normal(zone.key, day)
-            previous = self._days.get((zone.key, day - timedelta(days=1)))
+            latest = self._latest_error(zone.key, day)
             zones.append(
                 s.ZoneOverview(
                     key=zone.key,
@@ -143,13 +144,29 @@ class Repository:
                     peak_hour=int(table["hour"][peak]),
                     energy=float(median.sum()),
                     versus_normal=(float(median.mean()) / normal - 1) * 100,
-                    yesterday_mape=None if previous is None else _error(previous, "q0.5"),
+                    latest_mape=latest[1] if latest else None,
+                    latest_day=latest[0] if latest else None,
                     shape=[round(float(v), 3) for v in median],
                 )
             )
         if not zones:
             raise NotPublishedError(f"No forecast on {day}")
         return s.Overview(day=day, first_day=first, last_day=last, zones=zones)
+
+    def _latest_error(self, zone: str, before: date) -> tuple[date, float] | None:
+        """Return the newest day before ``before`` whose demand is complete, and its error.
+
+        Today is never complete, so for tomorrow's forecast this is usually yesterday.
+        """
+        for back in range(1, LOOK_BACK_DAYS + 1):
+            day = before - timedelta(days=back)
+            table = self._days.get((zone, day))
+            if table is None or table["actual"].null_count():
+                continue
+            error = _error(table, "q0.5")
+            if error is not None:
+                return day, error
+        return None
 
     def _normal(self, zone: str, day: date) -> float:
         row = self.normals.filter(

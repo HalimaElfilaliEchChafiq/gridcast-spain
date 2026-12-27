@@ -61,7 +61,8 @@ class ZoneOverview(BaseModel):
     peak_hour: int
     energy: float
     versus_normal: float = Field(description="Forecast energy against the seasonal normal, percent")
-    yesterday_mape: float | None
+    latest_mape: float | None = Field(description="Error of the newest day with complete demand")
+    latest_day: date | None
     shape: list[float]
 
 
@@ -81,6 +82,7 @@ class ModelScore(BaseModel):
     label: str
     family: str
     zone: str
+    hours: int = Field(description="Hours that every model of the zone has forecast")
     mae: float
     rmse: float
     mape: float

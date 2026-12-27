@@ -28,6 +28,7 @@ bench:
 reproduce:
 	uv run gridcast data
 	.venv-train/bin/python -m gridcast.cli train --last-day $(LAST_DAY)
+	.venv-train/bin/python -m gridcast.cli compare --last-day $(LAST_DAY)
 	uv run gridcast backtest --last-day $(LAST_DAY)
 	uv run gridcast scores --metric mape
 	uv run gridcast scores --metric mase

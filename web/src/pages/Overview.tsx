@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { SpainMap } from '../charts/SpainMap';
 import { Figure } from '../components/Figure';
 import { Loaded, Skeleton } from '../components/States';
-import { energy, hour, longDay, megawatts, percent, signed } from '../lib/format';
+import { energy, hour, longDay, megawatts, percent, shortDay, signed } from '../lib/format';
 import { useOverview, useZones } from '../lib/queries';
 import { useView } from '../lib/view';
 
@@ -51,13 +51,16 @@ export function OverviewPage() {
                       detail={`${signed(national.versus_normal, percent)} against the seasonal normal`}
                     />
                     <Figure
-                      label="Error the day before"
+                      label="Latest error"
                       value={
-                        national.yesterday_mape === null
-                          ? 'Pending'
-                          : percent(national.yesterday_mape)
+                        national.latest_mape === null ? 'Pending' : percent(national.latest_mape)
                       }
-                      detail={score ? `${percent(score.mape)} on average` : undefined}
+                      detail={[
+                        national.latest_day && shortDay(national.latest_day),
+                        score && `${percent(score.mape)} on average`,
+                      ]
+                        .filter(Boolean)
+                        .join(', ')}
                     />
                   </dl>
                 </section>

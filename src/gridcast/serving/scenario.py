@@ -14,7 +14,7 @@ import numpy as np
 import numpy.typing as npt
 import polars as pl
 
-from gridcast.features.build import COOLING_BASE, HEATING_BASE
+from gridcast.features.build import COOLING_BASE, HEATING_BASE, expected_change
 from gridcast.models.tabular import GradientBoosting
 
 Array = npt.NDArray[np.float64]
@@ -59,7 +59,7 @@ def change_inputs(rows: pl.DataFrame, temperature_change: float, *, holiday: boo
             name: pl.col(name) + shift * pl.min_horizontal(elapsed, pl.lit(hours)) / hours
             for name, hours in SMOOTHED.items()
         },
-    )
+    ).with_columns(expected_change=expected_change())
     if holiday:
         changed = changed.with_columns(holiday_share=pl.lit(1.0), bridge_share=pl.lit(0.0))
     return changed

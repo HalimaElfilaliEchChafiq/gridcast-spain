@@ -3,6 +3,7 @@
 from collections.abc import Awaitable, Callable
 from datetime import date
 from functools import lru_cache
+from http import HTTPStatus
 from pathlib import Path
 from typing import Annotated
 
@@ -84,8 +85,11 @@ async def add_headers(
     if not request.url.path.startswith("/api/docs"):
         for name, value in SECURITY_HEADERS.items():
             response.headers.setdefault(name, value)
-    if request.method == "GET" and request.url.path.startswith("/api/"):
-        response.headers.setdefault("Cache-Control", f"public, max-age={CACHE_SECONDS}")
+    if request.url.path.startswith("/api/"):
+        readable = request.method == "GET" and response.status_code == HTTPStatus.OK
+        live = request.url.path == "/api/health" or not readable
+        policy = "no-store" if live else f"public, max-age={CACHE_SECONDS}"
+        response.headers.setdefault("Cache-Control", policy)
     return response
 
 
