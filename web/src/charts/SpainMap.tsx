@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router';
 import type { ZoneOverview } from '../lib/api';
 import { megawatts, percent, signed } from '../lib/format';
 import { useView } from '../lib/view';
-import { DIVERGING_STEPS, versusNormalColour } from './scales';
+import { DIVERGING_STEPS, needsLightText, versusNormalColour } from './scales';
 import shapes from './spain.json';
 
 type Feature = GeoJSON.Feature<GeoJSON.Geometry, { zone: string }>;
@@ -112,13 +112,14 @@ export function SpainMap({ zones }: { zones: ZoneOverview[] }) {
     const data = byKey.get(zone);
     const place = LABELS[zone];
     if (!data || !place) return null;
+    const onDark = zone === 'peninsula' && needsLightText(data.versus_normal);
     return (
       <text
         key={zone}
         x={x + place.dx}
         y={y + place.dy}
         textAnchor={place.anchor}
-        className="map-label"
+        className={onDark ? 'map-label map-label-light' : 'map-label'}
       >
         <tspan>{data.name}</tspan>
         <tspan x={x + place.dx} dy="1.25em" className="map-value">

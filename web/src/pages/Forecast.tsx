@@ -5,6 +5,7 @@ import { EChart } from '../charts/EChart';
 import { forecastOption, type Layers } from '../charts/forecastOption';
 import { Figure } from '../components/Figure';
 import { Loaded, Skeleton } from '../components/States';
+import { useCompact } from '../lib/compact';
 import type { DayForecast } from '../lib/api';
 import { addDays, energy, hour, longDay, megawatts, percent } from '../lib/format';
 import { useForecast, useZones } from '../lib/queries';
@@ -14,7 +15,11 @@ function ForecastChart({ day, previous }: { day: DayForecast; previous?: DayFore
   const hasActual = day.hours.some((point) => point.actual !== null);
   const hasOperator = day.hours.some((point) => point.operator !== null);
   const [layers, setLayers] = useState<Layers>({ actual: true, operator: true });
-  const option = useMemo(() => forecastOption(day, previous, layers), [day, previous, layers]);
+  const compact = useCompact();
+  const option = useMemo(
+    () => forecastOption(day, previous, layers, compact),
+    [day, previous, layers, compact],
+  );
   const toggle = (key: keyof Layers) => {
     setLayers((current) => ({ ...current, [key]: !current[key] }));
   };

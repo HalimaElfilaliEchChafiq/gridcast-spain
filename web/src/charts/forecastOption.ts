@@ -71,6 +71,7 @@ export function forecastOption(
   day: DayForecast,
   previous: DayForecast | undefined,
   layers: Layers,
+  compact = false,
 ): EChartsCoreOption {
   const rows = buildRows(day, previous);
   const offset = rows.length - day.hours.length;
@@ -155,7 +156,7 @@ export function forecastOption(
           ...text,
           interval: (index: number) => {
             const at = Number((rows[index]?.label ?? '').slice(0, 2));
-            return at % 6 === 0;
+            return at % (compact ? 12 : 6) === 0;
           },
           formatter: (index: string) => rows[Number(index)]?.label ?? '',
         },
@@ -214,7 +215,7 @@ export function forecastOption(
             silent: true,
             itemStyle: { color: token('issue-soft') },
             label: {
-              show: true,
+              show: !compact,
               position: 'inside',
               color: token('issue'),
               fontFamily: token('font-ui'),

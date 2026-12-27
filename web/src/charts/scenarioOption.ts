@@ -4,7 +4,11 @@ import type { Scenario } from '../lib/api';
 import { clock, megawatts, signed } from '../lib/format';
 import { reducedMotion, token } from '../lib/theme';
 
-export function scenarioOption(data: Scenario, timezone: string): EChartsCoreOption {
+export function scenarioOption(
+  data: Scenario,
+  timezone: string,
+  compact = false,
+): EChartsCoreOption {
   const labels = data.hours.map((hour) => clock(hour, timezone));
   const all = [...data.base, ...data.changed];
   const low = Math.min(...all);
@@ -41,7 +45,7 @@ export function scenarioOption(data: Scenario, timezone: string): EChartsCoreOpt
       boundaryGap: false,
       axisTick: { show: false },
       axisLine: { lineStyle: { color: token('line') } },
-      axisLabel: { ...text, interval: 2 },
+      axisLabel: { ...text, interval: compact ? 5 : 2 },
     },
     yAxis: {
       type: 'value',

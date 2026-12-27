@@ -148,6 +148,9 @@ main {
   justify-items: start;
   gap: var(--space-1);
 }
+.page-head h1 + p {
+  margin-block-start: var(--space-1);
+}
 .page-head p {
   max-inline-size: 72ch;
   color: var(--ink-2);
@@ -479,6 +482,10 @@ kbd {
   stroke: var(--bg);
   stroke-width: 3px;
   stroke-linejoin: round;
+}
+.map-label-light {
+  fill: var(--surface);
+  stroke: none;
 }
 .map-value {
   font-family: var(--font-data);
@@ -1090,6 +1097,9 @@ button.legend-item:disabled {
   }
 }
 @media (width <= 560px) {
+  .map-label {
+    font-size: 27px;
+  }
   .button-quiet {
     display: none;
   }

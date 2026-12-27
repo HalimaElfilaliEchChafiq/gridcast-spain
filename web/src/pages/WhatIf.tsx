@@ -8,6 +8,7 @@ import { EChart } from '../charts/EChart';
 import { scenarioOption } from '../charts/scenarioOption';
 import { Figure } from '../components/Figure';
 import { Loaded, Skeleton } from '../components/States';
+import { useCompact } from '../lib/compact';
 import { api, isStatic, type Scenario } from '../lib/api';
 import { longDay, megawatts, percent, signed } from '../lib/format';
 import { useForecast, useZones } from '../lib/queries';
@@ -20,7 +21,8 @@ function degrees(value: number): string {
 }
 
 function ScenarioChart({ data, timezone }: { data: Scenario; timezone: string }) {
-  const option = useMemo(() => scenarioOption(data, timezone), [data, timezone]);
+  const compact = useCompact();
+  const option = useMemo(() => scenarioOption(data, timezone, compact), [data, timezone, compact]);
   return (
     <EChart
       className="chart-scenario"

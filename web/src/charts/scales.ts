@@ -23,6 +23,11 @@ export function versusNormalColour(value: number): string {
   return `var(--${step?.name ?? 'above-3'})`;
 }
 
+/** The outermost steps are dark, so text on them has to be light. */
+export function needsLightText(value: number): boolean {
+  return Math.abs(value) >= 7;
+}
+
 export const HEAT_STEPS = 6;
 
 /** Index 1 to 6 of a value inside a range, for the sequential scale. */
