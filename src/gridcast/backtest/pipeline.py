@@ -46,8 +46,9 @@ class TabularPlan:
 
 
 POOLED_ROUNDS = 2500
-STACKED = ("hybrid", "hybrid_zone")
-PRETRAINED_SOURCE = "chronos2"
+# Which pretrained forecast each hybrid reads. Two different ones keep the hybrids diverse, which
+# makes their average better than when both read the tuned one.
+PRETRAINED_SOURCE = {"hybrid": "chronos2", "hybrid_zone": "chronos2_tuned"}
 TABULAR: Mapping[str, TabularPlan] = {
     "ridge": TabularPlan(SplineRidge),
     "random_forest": TabularPlan(random_forest, 28),
@@ -74,8 +75,8 @@ def run_tabular_models(
     for name in names:
         plan = TABULAR[name]
         rows, inputs = features, None
-        if name in STACKED:
-            inputs = read_forecasts(root, PRETRAINED_SOURCE)
+        if name in PRETRAINED_SOURCE:
+            inputs = read_forecasts(root, PRETRAINED_SOURCE[name])
             rows = with_pretrained(features, inputs)
         table = run_tabular(
             name, plan.make, rows, period, backtest_dir(root) / "folds", plan.refit_days, inputs

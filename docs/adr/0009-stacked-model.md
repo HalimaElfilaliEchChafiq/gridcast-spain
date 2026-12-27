@@ -21,11 +21,17 @@ The trees receive two extra features: the forecast of the linear model and the f
 pretrained model. The weighted average of [ADR 0006](0006-combination-and-intervals.md) then combines
 a pooled version, a version per system and the fine-tuned pretrained model.
 
+The two versions read different forecasts. The pooled one reads Chronos-2 as released; the one per
+system reads Chronos-2 tuned on Spanish demand. On the validation year the tuned input lowered the
+error of the average by 2 to 4 %, depending on the system. Giving it to both raised the error of the
+average again, by up to 1.2 %, because they then make the same mistakes.
+
 A feature like this is only honest if its training values contain the same kind of error as its live
 values:
 
 - the linear forecast of each past year comes from a model fitted on the other years;
-- the pretrained forecast of each past day is made with the data known at its own issue time.
+- the pretrained forecast of each past day is made with the data known at its own issue time, and the
+  tuned one with weights that were tuned on earlier days only.
 
 ## Consequences
 

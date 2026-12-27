@@ -133,7 +133,7 @@ def newest_published_day(settings: Settings) -> date | None:
 
 def choose_members(root: Path, scope: Scope, last_day: date) -> Sequence[str]:
     """Return the best ensemble when its pretrained parts reach the last day."""
-    needed = (PRETRAINED_SOURCE, *(m for m in BEST_MEMBERS if m not in TABULAR))
+    needed = {*PRETRAINED_SOURCE.values(), *(m for m in BEST_MEMBERS if m not in TABULAR)}
     ready = all(newest_forecast(root, name) == last_day for name in needed)
     if scope.members != CPU_MEMBERS:
         return scope.members
