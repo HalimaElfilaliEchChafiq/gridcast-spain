@@ -54,7 +54,7 @@ class Repository:
     def __post_init__(self) -> None:
         if not (self.root / "forecasts.parquet").exists():
             raise FileNotFoundError(
-                f"No published forecasts in {self.root}. Run `gridcast sample` for the quick "
+                "No forecast is published yet. Run `gridcast sample` for the quick "
                 "option or `gridcast backtest` for the whole history."
             )
         for name in ("forecasts", "hours", "scores", "normals", "quality"):
@@ -143,7 +143,7 @@ class Repository:
                     peak=float(median[peak]),
                     peak_hour=int(table["hour"][peak]),
                     energy=float(median.sum()),
-                    versus_normal=(float(median.mean()) / normal - 1) * 100,
+                    versus_normal=(float(median.mean()) / normal - 1) * 100 if normal else None,
                     latest_mape=latest[1] if latest else None,
                     latest_day=latest[0] if latest else None,
                     shape=[round(float(v), 3) for v in median],
@@ -168,13 +168,13 @@ class Repository:
                 return day, error
         return None
 
-    def _normal(self, zone: str, day: date) -> float:
+    def _normal(self, zone: str, day: date) -> float | None:
         row = self.normals.filter(
             pl.col("zone") == zone,
             pl.col("day_of_year") == day.timetuple().tm_yday,
             pl.col("weekday") == day.weekday(),
         )
-        return float(row["normal"][0])
+        return None if row.is_empty() else float(row["normal"][0])
 
     def leaderboard(self) -> list[s.ModelScore]:
         """Return every model in every zone."""

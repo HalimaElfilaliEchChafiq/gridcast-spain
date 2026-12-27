@@ -1,7 +1,7 @@
 """Turns backtest results into the compact tables that the API reads."""
 
 from collections.abc import Mapping
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -25,6 +25,10 @@ from gridcast.timeutil import date_range, expected_hours
 from gridcast.zones import ZONES
 
 SIGNIFICANCE = 0.05
+YEAR_DAYS = 365
+NORMALS_SCHEMA = {
+    "day_of_year": pl.Int16, "weekday": pl.Int8, "normal": pl.Float64, "zone": pl.String,
+}  # fmt: skip
 MIN_COVERAGE = 0.98
 OPERATOR = "operator"
 MODEL_CARDS: Mapping[str, tuple[str, str]] = {
@@ -167,10 +171,11 @@ def normals_table(root: Path, before: date) -> pl.DataFrame:
     """Return the typical demand per day of the year and weekday, from the three latest years.
 
     Only days before ``before`` count, and a slow drift in the level is not corrected: "normal"
-    means what this season looked like recently.
+    means what this season looked like recently. A system with less than a year of history has no
+    seasonal normal and is left out.
     """
     store = Store(root)
-    parts = []
+    parts = [pl.DataFrame(schema=NORMALS_SCHEMA)]
     reach = np.arange(-NORMAL_REACH_DAYS, NORMAL_REACH_DAYS + 1)
     for zone in ZONES.values():
         try:
@@ -183,11 +188,14 @@ def normals_table(root: Path, before: date) -> pl.DataFrame:
             .group_by(day=local)
             .agg(pl.col("value").mean())
             .filter(pl.col("day") < before)
-            .filter(pl.col("day") >= before - timedelta(days=3 * 365))
+            .filter(pl.col("day") >= before - timedelta(days=3 * YEAR_DAYS))
             .with_columns(
                 weekday=pl.col("day").dt.weekday() - 1, of_year=pl.col("day").dt.ordinal_day()
             )
         )
+        oldest = daily["day"].min()
+        if not isinstance(oldest, date) or (before - oldest).days < YEAR_DAYS:
+            continue
         shifts = pl.DataFrame({"shift": reach}, schema={"shift": pl.Int16})
         spread = daily.join(shifts, how="cross").with_columns(
             day_of_year=(pl.col("of_year") + pl.col("shift") - 1) % 366 + 1
@@ -207,12 +215,13 @@ def normals_table(root: Path, before: date) -> pl.DataFrame:
                 how="left",
             )
             .with_columns(pl.col("normal").fill_null(overall), zone=pl.lit(zone.key))
+            .select(*NORMALS_SCHEMA)
         )
     return pl.concat(parts)
 
 
 def quality_table(root: Path) -> pl.DataFrame:
-    """Return the hours received per local day, with a status for clock changes and gaps."""
+    """Return the hours received per finished local day, marking clock changes and gaps."""
     store = Store(root)
     parts = []
     for zone in ZONES.values():
@@ -224,6 +233,7 @@ def quality_table(root: Path) -> pl.DataFrame:
         counted = series.group_by(day=local).agg(
             hours=pl.len(), abnormal=mask_expression(zone.key).any()
         )
+        counted = counted.filter(pl.col("day") < datetime.now(zone.tz).date())
         first, last = counted["day"].min(), counted["day"].max()
         if not isinstance(first, date) or not isinstance(last, date):
             continue

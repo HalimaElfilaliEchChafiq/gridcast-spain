@@ -60,7 +60,9 @@ class ZoneOverview(BaseModel):
     peak: float
     peak_hour: int
     energy: float
-    versus_normal: float = Field(description="Forecast energy against the seasonal normal, percent")
+    versus_normal: float | None = Field(
+        description="Forecast energy against the seasonal normal, percent; needs a year of history"
+    )
     latest_mape: float | None = Field(description="Error of the newest day with complete demand")
     latest_day: date | None
     shape: list[float]

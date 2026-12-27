@@ -26,6 +26,7 @@ from gridcast.data.pipeline import update_curves, update_weather
 from gridcast.data.store import Store
 from gridcast.models.tabular import GradientBoosting
 from gridcast.serving.publish import OPERATOR, publish
+from gridcast.serving.repository import PUBLISH_MARKER
 from gridcast.settings import Settings
 from gridcast.zones import ZONES
 
@@ -118,7 +119,13 @@ def last_forecast_day(settings: Settings) -> date:
 
 def is_published(settings: Settings) -> bool:
     """Tell whether the dashboard already has something to show."""
-    return (settings.data_dir / "app" / "forecasts.parquet").exists()
+    return newest_published_day(settings) is not None
+
+
+def newest_published_day(settings: Settings) -> date | None:
+    """Return the last day of the finished publication; the marker is written after the tables."""
+    marker = settings.data_dir / "app" / PUBLISH_MARKER
+    return date.fromisoformat(marker.read_text("utf-8").strip()) if marker.exists() else None
 
 
 def choose_members(root: Path, scope: Scope, last_day: date) -> Sequence[str]:

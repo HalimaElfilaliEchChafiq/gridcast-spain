@@ -3,7 +3,7 @@
 import json
 import time
 from collections.abc import Iterator
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import numpy as np
 import polars as pl
@@ -17,6 +17,7 @@ from gridcast.serving import api
 from gridcast.serving.export import export_static
 from gridcast.serving.repository import PUBLISH_MARKER, open_repository
 from gridcast.settings import Settings
+from gridcast.zones import ZONES
 from tests.synthetic import LAST_FORECAST, SIZES, TODAY
 
 
@@ -80,7 +81,8 @@ def test_overview_lists_every_published_system(client: TestClient) -> None:
     assert {z["latest_day"] for z in body["zones"]} == {str(TODAY - timedelta(days=1))}
     assert all(z["latest_mape"] > 0 for z in body["zones"])
     for zone in body["zones"]:
-        assert abs(zone["versus_normal"]) < 30
+        # The synthetic history is shorter than a year, so there is no seasonal normal.
+        assert zone["versus_normal"] is None
         assert zone["peak"] == pytest.approx(max(zone["shape"]), rel=0.01)
 
 
@@ -188,6 +190,15 @@ def test_daily_job_runs_after_the_issue_time_and_survives_a_failure(monkeypatch)
     job = scheduler.build_scheduler().get_jobs()[0]
     fields = {f.name: str(f) for f in job.trigger.fields}
     assert (fields["hour"], fields["minute"]) == ("10", "5")
+    now = datetime(2025, 11, 20, 10, 5, tzinfo=ZONES["peninsula"].tz)
+    for newest, at, missed in [
+        (date(2025, 11, 20), now, True),
+        (date(2025, 11, 20), now.replace(minute=4), False),
+        (date(2025, 11, 21), now, False),
+        (None, now, True),
+    ]:
+        monkeypatch.setattr(service, "newest_published_day", lambda _s, day=newest: day)
+        assert scheduler.missed_today(Settings(_env_file=None), at) is missed
     calls = []
 
     def broken(*_: object) -> None:
