@@ -50,6 +50,12 @@ _SPECIFIC: dict[str, tuple[type, dict[str, Any]]] = {
 }
 
 
+def describe(kind: str) -> str:
+    """Return the settings of a network as text."""
+    network, specific = _SPECIFIC[kind]
+    return f"{network.__name__} {_COMMON} {specific}"
+
+
 def _hours(start: datetime, count: int) -> pd.DatetimeIndex:
     return pd.date_range(start.replace(tzinfo=None), periods=count, freq=FREQUENCY)
 

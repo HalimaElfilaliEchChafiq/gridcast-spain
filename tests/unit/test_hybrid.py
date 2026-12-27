@@ -8,7 +8,7 @@ import pytest
 
 from gridcast.backtest.metrics import mape
 from gridcast.backtest.protocol import Period
-from gridcast.backtest.sequence_run import load_series, run_sequence
+from gridcast.backtest.sequence_run import SequencePlan, load_series, run_sequence
 from gridcast.data.store import Store
 from gridcast.models.hybrid import PRETRAINED, LinearStart, with_pretrained
 from gridcast.models.tabular import CatBoost, PerZone, random_forest
@@ -78,13 +78,16 @@ def test_sequence_replay_is_aligned_and_cached(tmp_path) -> None:
         built.append(before)
         return LastWeek()
 
-    period = Period(SPLIT, END)
-    table = run_sequence("last_week", make, series, period, tmp_path / "folds", 336, 14)
+    period, plan = Period(SPLIT, END), SequencePlan(make, 336, 14)
+    table = run_sequence("last_week", plan, series, period, tmp_path / "folds")
     joined = table.join(demand, on="ts")
     assert table["day"].unique().sort().to_list() == date_range(SPLIT, END)
     assert mape(joined["value"].to_numpy(), joined["q0.5"].to_numpy()) < 3
     assert len(built) == 2
-    again = run_sequence("last_week", make, series, period, tmp_path / "folds", 336, 14)
+    again = run_sequence("last_week", plan, series, period, tmp_path / "folds")
     assert again.equals(table)
     assert len(built) == 2
+    other = SequencePlan(make, 336, 14, settings="more steps")
+    run_sequence("last_week", other, series, period, tmp_path / "folds")
+    assert len(built) == 4
     assert np.isfinite(table["q0.5"].to_numpy()).all()

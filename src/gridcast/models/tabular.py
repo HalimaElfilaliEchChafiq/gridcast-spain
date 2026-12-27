@@ -165,12 +165,16 @@ class CatBoost:
         return forecast
 
 
-@dataclass
+@dataclass(repr=False)
 class PerZone:
     """Any tabular model, trained separately for every zone."""
 
     make: Callable[[], TabularModel]
     fitted: dict[str, TabularModel] = field(default_factory=dict)
+
+    def __repr__(self) -> str:
+        """Name the settings of the inner model; finished folds are tied to them."""
+        return f"PerZone({self.make()!r})"
 
     def fit(self, train: pl.DataFrame) -> Self:
         """Train one model per zone."""
@@ -188,13 +192,17 @@ class PerZone:
         return out
 
 
-@dataclass
+@dataclass(repr=False)
 class PerZoneScikit:
     """A scikit-learn regressor per zone on the same relative features."""
 
     make: Callable[[], Any]
     history_days: int = 5000
     fitted: dict[str, Any] = field(default_factory=dict)
+
+    def __repr__(self) -> str:
+        """Name the settings of the inner regressor; finished folds are tied to them."""
+        return f"PerZoneScikit({self.make()!r}, {self.history_days})"
 
     @staticmethod
     def matrix(frame: pl.DataFrame) -> npt.NDArray[np.float32]:

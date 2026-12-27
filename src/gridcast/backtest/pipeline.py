@@ -50,8 +50,8 @@ TABULAR: Mapping[str, TabularPlan] = {
     "lightgbm_zone": TabularPlan(lambda: PerZone(GradientBoosting)),
     "catboost": TabularPlan(CatBoost, 28),
     "linear_trees": TabularPlan(lambda: PerZone(LinearStart)),
-    "hybrid": TabularPlan(lambda: LinearStart(rounds=POOLED_ROUNDS)),
-    "hybrid_zone": TabularPlan(lambda: PerZone(LinearStart)),
+    "hybrid": TabularPlan(lambda: LinearStart(rounds=POOLED_ROUNDS), 14),
+    "hybrid_zone": TabularPlan(lambda: PerZone(LinearStart), 14),
 }
 
 
@@ -66,11 +66,12 @@ def run_tabular_models(
     """Backtest the chosen tabular models and store their forecasts."""
     for name in names:
         plan = TABULAR[name]
-        rows = features
+        rows, inputs = features, None
         if name in STACKED:
-            rows = with_pretrained(features, read_forecasts(root, PRETRAINED_SOURCE))
+            inputs = read_forecasts(root, PRETRAINED_SOURCE)
+            rows = with_pretrained(features, inputs)
         table = run_tabular(
-            name, plan.make, rows, period, backtest_dir(root) / "folds", plan.refit_days
+            name, plan.make, rows, period, backtest_dir(root) / "folds", plan.refit_days, inputs
         )
         store_forecasts(root, name, table)
 

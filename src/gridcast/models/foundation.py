@@ -43,6 +43,7 @@ TUNING_HORIZON = 40
 TUNING_RATE = 1e-5
 TUNING_STEPS = 4500
 TUNING_BATCH = 60
+TUNING_SETTINGS = f"{TUNING_CONTEXT} {TUNING_HORIZON} {TUNING_RATE} {TUNING_STEPS} {TUNING_BATCH}"
 MEDIAN = 0.5
 
 
@@ -97,9 +98,11 @@ class Chronos2:
         for item in series:
             end = datetime(before.year, before.month, before.day, tzinfo=item.start.tzinfo)
             stop = item.position(end - timedelta(hours=2))
+            # Gaps and abnormal hours stay empty here, so the model never learns a filled value.
+            target = np.where(item.observed[:stop], item.demand[:stop], np.nan)
             inputs.append(
                 {
-                    "target": item.demand[:stop],
+                    "target": target.astype(np.float32),
                     "past_covariates": _covariate_dict(item.covariates[:stop]),
                     "future_covariates": dict.fromkeys(COVARIATES),
                 }

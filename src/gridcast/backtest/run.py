@@ -1,18 +1,27 @@
-"""Rolling-origin backtests with one checkpoint per refit."""
+"""Rolling-origin backtests of the models that read one row per hour."""
 
-import time
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 
 import polars as pl
-import structlog
 
-from gridcast.backtest.protocol import Period, folds, forecast_rows, training_rows
+from gridcast.backtest.checkpoint import fingerprint, fold_forecast
+from gridcast.backtest.protocol import Fold, Period, folds, forecast_rows, training_rows
+from gridcast.features.build import TARGET
 from gridcast.models.tabular import TabularModel
 
-log = structlog.get_logger()
-
 FORECAST_COLUMNS = ("zone", "ts", "day", "hour", "lead", "q0.5")
+
+
+def _forecast(make: Callable[[], TabularModel], features: pl.DataFrame, fold: Fold) -> pl.DataFrame:
+    model = make().fit(training_rows(features, fold))
+    rows = forecast_rows(features, fold)
+    return rows.with_columns(pl.Series("q0.5", model.predict(rows))).select(FORECAST_COLUMNS)
+
+
+def _digest(table: pl.DataFrame) -> bytes:
+    return table.hash_rows(seed=7).to_numpy().tobytes()
 
 
 def run_tabular(
@@ -22,28 +31,22 @@ def run_tabular(
     period: Period,
     checkpoint_dir: Path,
     every: int = 7,
+    inputs: pl.DataFrame | None = None,
 ) -> pl.DataFrame:
-    """Refit on every fold and return the median forecasts of the whole period."""
+    """Refit on every fold and return the median forecasts of the whole period.
+
+    ``inputs`` are the forecasts of another model that ``features`` were built from.
+    """
     lead = int(features["lead"][0])
+    ordered = features.select("zone", "day", "ts", TARGET).sort("zone", "ts")
     parts = []
     for fold in folds(period, lead, every):
-        path = checkpoint_dir / name / f"{fold.start}_{fold.end}.parquet"
-        if not path.exists():
-            began = time.perf_counter()
-            model = make().fit(training_rows(features, fold))
-            rows = forecast_rows(features, fold)
-            result = rows.with_columns(pl.Series("q0.5", model.predict(rows))).select(
-                FORECAST_COLUMNS
-            )
-            path.parent.mkdir(parents=True, exist_ok=True)
-            partial = path.with_suffix(".tmp")
-            result.write_parquet(partial)
-            partial.replace(path)
-            log.info(
-                "fold_done",
-                model=name,
-                start=str(fold.start),
-                seconds=round(time.perf_counter() - began, 1),
-            )
-        parts.append(pl.read_parquet(path))
+        before = pl.col("day") < fold.end
+        data = [_digest(ordered.filter(before))]
+        if inputs is not None:
+            data.append(_digest(inputs.filter(before).select("zone", "ts", "q0.5")))
+        key = fingerprint(make(), features.columns, *data)
+        parts.append(
+            fold_forecast(checkpoint_dir, name, fold, key, partial(_forecast, make, features, fold))
+        )
     return pl.concat(parts)

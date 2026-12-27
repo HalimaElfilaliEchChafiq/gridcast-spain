@@ -77,7 +77,9 @@ def test_models_beat_seasonal_naive_on_every_scale(features, tmp_path, name) -> 
     result = compare(model, naive, actuals, period)
     assert (result["p_value"] < 0.05).all()
     assert (result["statistic"] < 0).all()
-    again = run_tabular(name, lambda: pytest.fail("refitted"), features, period, tmp_path, every=14)
+    stored = {f.name: f.stat().st_mtime_ns for f in tmp_path.rglob("*.parquet")}
+    again = run_tabular(name, make, features, period, tmp_path, every=14)
+    assert {f.name: f.stat().st_mtime_ns for f in tmp_path.rglob("*.parquet")} == stored
     assert again.equals(model)
 
 

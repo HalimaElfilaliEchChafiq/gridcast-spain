@@ -1,23 +1,40 @@
 """Backtests of the models that read raw series."""
 
-import time
 from collections.abc import Callable, Sequence
-from datetime import date, timedelta
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, timedelta
+from functools import partial
 from pathlib import Path
 
 import polars as pl
-import structlog
 
+from gridcast.backtest.checkpoint import fingerprint, fold_forecast
 from gridcast.backtest.dataset import load_zone_weather
-from gridcast.backtest.protocol import Period, folds
+from gridcast.backtest.protocol import Fold, Period, folds
 from gridcast.data.store import Store
 from gridcast.models.sequence import SequenceModel, Series, build_series, forecast_table, window
 from gridcast.timeutil import date_range
 from gridcast.zones import ZONES
 
-log = structlog.get_logger()
-
 MIN_CONTEXT = timedelta(days=60)
+Maker = Callable[[Sequence[Series], date], SequenceModel]
+
+
+@dataclass(frozen=True, slots=True)
+class SequencePlan:
+    """How to build a sequence model, what it sees and how many days one build serves.
+
+    A model whose forecasts become a feature needs forecasts of older days too: the whole history
+    when it never learns, or a number of ``earlier_builds``, each trained on the days before it.
+    ``settings`` describes the model in words; a change makes every fold run again.
+    """
+
+    make: Maker
+    context_hours: int
+    refit_days: int
+    whole_history: bool = False
+    earlier_builds: int = 0
+    settings: str = ""
 
 
 def load_series(root: Path, end: date, zones: Sequence[str] = tuple(ZONES)) -> list[Series]:
@@ -32,34 +49,37 @@ def load_series(root: Path, end: date, zones: Sequence[str] = tuple(ZONES)) -> l
     ]  # fmt: skip
 
 
+def _seen(series: Sequence[Series], fold: Fold) -> bytes:
+    """Return the demand that a fold can depend on, zone by zone."""
+    parts = []
+    for item in series:
+        end = datetime(fold.end.year, fold.end.month, fold.end.day, tzinfo=UTC)
+        stop = max(0, item.position(end))
+        parts += [item.zone.encode(), item.demand[:stop].tobytes(), item.observed[:stop].tobytes()]
+    return b"".join(parts)
+
+
 def run_sequence(
     name: str,
-    make: Callable[[Sequence[Series], date], SequenceModel],
+    plan: SequencePlan,
     series: Sequence[Series],
     period: Period,
     checkpoint_dir: Path,
-    context_hours: int,
-    every: int,
 ) -> pl.DataFrame:
     """Refit (or reload) the model on every fold and forecast each day of it."""
+
+    def compute(fold: Fold) -> pl.DataFrame:
+        model = plan.make(series, fold.train_end)
+        windows = [
+            window(item, day, plan.context_hours)
+            for item in series
+            for day in date_range(fold.start, fold.end)
+            if day >= item.start.date() + MIN_CONTEXT
+        ]
+        return forecast_table(windows, model.predict(windows))
+
     parts = []
-    for fold in folds(period, 1, every):
-        path = checkpoint_dir / name / f"{fold.start}_{fold.end}.parquet"
-        if not path.exists():
-            began = time.perf_counter()
-            model = make(series, fold.train_end)
-            windows = [
-                window(item, day, context_hours)
-                for item in series
-                for day in date_range(fold.start, fold.end)
-                if day >= item.start.date() + MIN_CONTEXT
-            ]
-            result = forecast_table(windows, model.predict(windows))
-            path.parent.mkdir(parents=True, exist_ok=True)
-            partial = path.with_suffix(".tmp")
-            result.write_parquet(partial)
-            partial.replace(path)
-            seconds = round(time.perf_counter() - began, 1)
-            log.info("fold_done", model=name, start=str(fold.start), seconds=seconds)
-        parts.append(pl.read_parquet(path))
+    for fold in folds(period, 1, plan.refit_days):
+        key = fingerprint(plan.settings, plan.context_hours, _seen(series, fold))
+        parts.append(fold_forecast(checkpoint_dir, name, fold, key, partial(compute, fold)))
     return pl.concat(parts)
