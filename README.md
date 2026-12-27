@@ -179,12 +179,13 @@ address: check that a browser on your computer can open <https://demanda.ree.es>
 
 | Source | What | Terms |
 |---|---|---|
-| [Red Eléctrica de España](https://www.ree.es/en) | demand every five minutes, and the operator's own forecast | [legal notice](https://www.ree.es/en/legal-notice); reuse with attribution |
+| [Red Eléctrica de España](https://www.ree.es/en) | demand every five minutes, and the operator's own forecast | [legal notice](https://www.ree.es/en/legal-notice-privacy-policy): information and academic use, not commercial, naming the source and its date |
 | [Open-Meteo](https://open-meteo.com) | weather forecasts as issued, and reanalysis | [CC BY 4.0](https://open-meteo.com/en/licence); free for non-commercial use |
 | [`holidays`](https://pypi.org/project/holidays/) | national and regional public holidays | MIT |
-| [Instituto Geográfico Nacional](https://www.ign.es) | map outlines, through [`es-atlas`](https://www.npmjs.com/package/es-atlas) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Instituto Geográfico Nacional](https://www.ign.es) | map outlines, through the package `es-atlas` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
-This project is independent and has no link with Red Eléctrica.
+The MIT license covers the code of this project, not the data. This project is independent and has no
+link with Red Eléctrica.
 
 **Settings.** Everything has a default. To change the port or the log level, copy the example file and
 edit it: `cp .env.example .env`, or `Copy-Item .env.example .env` in PowerShell.

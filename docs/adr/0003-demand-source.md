@@ -27,5 +27,8 @@ never filled with zero.
 ## Consequences
 
 - No key is needed for anything.
+- The operator's [legal notice](https://www.ree.es/en/legal-notice-privacy-policy) allows information
+  and academic use, not commercial use, and asks to name the source and the date of the data. The
+  repository therefore holds no copy of the data.
 - The source also holds a forecast by the operator. It is revised during the day itself; see 0004.
 - A first full download takes a few hours because of the one-day requests.
