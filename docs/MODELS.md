@@ -47,7 +47,7 @@ depends on the machine:
 
 | Installation | Members |
 |---|---|
-| Graphics card (`train` job) | Hybrid for all systems, Hybrid per system, Chronos-2 tuned |
+| Graphics card (`train` job) | Hybrid for all systems, Hybrid per system, Chronos-2 tuned, N-HiTS |
 | Full history on a processor | Ridge, LightGBM per system, Linear start |
 | Sample | Ridge, LightGBM |
 

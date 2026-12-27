@@ -42,7 +42,7 @@ EVALUATION_DAYS = 365
 # Before the scored year: the past that the weights and the intervals of its first day look at.
 RUN_IN_DAYS = ensemble.WINDOW_DAYS + intervals.WINDOW_DAYS + 5
 # Chosen on the validation year. The first group needs the forecasts of `gridcast train`.
-BEST_MEMBERS = ("hybrid", "hybrid_zone", "chronos2_tuned")
+BEST_MEMBERS = ("hybrid", "hybrid_zone", "chronos2_tuned", "nhits")
 CPU_MEMBERS = ("ridge", "lightgbm_zone", "linear_trees")
 CPU_MODEL = "ensemble_cpu"
 COMPARED = ("random_forest", "lightgbm", "catboost")

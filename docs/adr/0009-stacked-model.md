@@ -19,7 +19,7 @@ model reads the shape of the latest weeks well, but knows little about Spanish h
 
 The trees receive two extra features: the forecast of the linear model and the forecast of the
 pretrained model. The weighted average of [ADR 0006](0006-combination-and-intervals.md) then combines
-a pooled version, a version per system and the fine-tuned pretrained model.
+a pooled version, a version per system, the fine-tuned pretrained model and N-HiTS.
 
 The two versions read different forecasts. The pooled one reads Chronos-2 as released; the one per
 system reads Chronos-2 tuned on Spanish demand. On the validation year the tuned input lowered the
