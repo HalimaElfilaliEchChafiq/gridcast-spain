@@ -22,7 +22,7 @@ from gridcast.models.statistical import ETS_FORM, StatisticalModel
 
 CHRONOS_CONTEXT = 1024
 STATISTICAL_CONTEXT = 1344
-# Two years of history are enough for the first tuning; its forecasts feed the hybrid models.
+# The first tuning learns from everything stored before this day; its forecasts feed the hybrids.
 FIRST_TUNED_DAY = date(2020, 12, 13)
 
 

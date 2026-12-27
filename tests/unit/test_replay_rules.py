@@ -1,13 +1,14 @@
 """Rules that keep a replay honest: fresh checkpoints, common hours, consistent scenarios."""
 
 from datetime import UTC, date, datetime, timedelta
+from multiprocessing.context import BaseContext
 
 import numpy as np
 import polars as pl
 import pytest
 from pandera.errors import SchemaError, SchemaErrors
 
-from gridcast.backtest.dataset import WORKERS
+from gridcast.backtest import dataset
 from gridcast.backtest.protocol import Period
 from gridcast.backtest.run import run_tabular
 from gridcast.data.contracts import demand_contract, drop_frozen_values
@@ -147,5 +148,15 @@ def test_equal_values_with_a_gap_between_them_are_not_frozen() -> None:
     assert drop_frozen_values(frame).height == len(hours)
 
 
-def test_workers_never_copy_a_process_with_threads() -> None:
-    assert WORKERS.get_start_method() == "spawn"
+def test_workers_never_copy_a_process_with_threads(monkeypatch, tmp_path) -> None:
+    used: list[str] = []
+
+    class Pool:
+        def __init__(self, _size: int, mp_context: BaseContext) -> None:
+            used.append(mp_context.get_start_method())
+            raise InterruptedError
+
+    monkeypatch.setattr(dataset, "ProcessPoolExecutor", Pool)
+    with pytest.raises(InterruptedError):
+        dataset.build_dataset(tmp_path, date(2026, 1, 1), date(2026, 1, 2), zones=["ceuta"])
+    assert used == ["spawn"]

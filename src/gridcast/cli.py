@@ -59,7 +59,8 @@ def demand(
 ) -> None:
     """Download and check hourly demand."""
     last = _day(end) if end else service.today_in_spain()
-    update_curves(get_settings(), "demand", zone or list(ZONES), _day(start), last)
+    with service.only_writer(get_settings()):
+        update_curves(get_settings(), "demand", zone or list(ZONES), _day(start), last)
 
 
 @app.command("operator-forecast")
@@ -70,15 +71,18 @@ def operator_forecast(
 ) -> None:
     """Download the grid operator's own demand forecast, the reference to compare with."""
     last = _day(end) if end else service.today_in_spain()
-    update_curves(
-        get_settings(), "operator_forecast", zone or list(OPERATOR_ZONES), _day(start), last
-    )
+    with service.only_writer(get_settings()):
+        update_curves(
+            get_settings(), "operator_forecast", zone or list(OPERATOR_ZONES), _day(start), last
+        )
 
 
 @app.command()
 def weather(start: str = HISTORY_START, end: str = "") -> None:
     """Download observed weather and archived weather forecasts."""
-    update_weather(get_settings(), _day(start), _day(end) if end else service.today_in_spain())
+    last = _day(end) if end else service.today_in_spain()
+    with service.only_writer(get_settings()):
+        update_weather(get_settings(), _day(start), last)
 
 
 @app.command()

@@ -47,7 +47,7 @@ def test_archived_forecasts_keep_their_lead_time_and_are_cached(tmp_path) -> Non
 def test_a_pause_at_the_hourly_limit_is_explained(tmp_path, monkeypatch) -> None:
     waits: list[float] = []
     monkeypatch.setattr(WeatherClient._get.retry, "sleep", waits.append)  # type: ignore[attr-defined]
-    refusals = [httpx.Response(429)]
+    refusals = [httpx.Response(429, text="Hourly API request limit exceeded.")]
     respx.get(url__startswith="https://previous-runs").mock(
         side_effect=lambda request: refusals.pop() if refusals else weather_answer(request)
     )
@@ -56,7 +56,7 @@ def test_a_pause_at_the_hourly_limit_is_explained(tmp_path, monkeypatch) -> None
             CITIES["madrid"], date(2025, 1, 1), date(2025, 1, 2)
         )
     pauses = [entry for entry in logs if entry["event"] == "weather_waiting"]
-    assert [entry["reason"] for entry in pauses] == ["hourly limit of the free service reached"]
+    assert [entry["reason"] for entry in pauses] == ["429 Hourly API request limit exceeded."]
     assert [entry["next_try_in_seconds"] for entry in pauses] == waits == [5]
 
 

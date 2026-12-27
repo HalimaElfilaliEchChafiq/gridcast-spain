@@ -43,18 +43,18 @@ LONG_RANGE = ("temperature_2m", "shortwave_radiation")
 MAX_LEAD_DAYS = 7
 PAUSE_SECONDS = 1.0
 FRESH_SECONDS = 3 * 3600
+REASON_LENGTH = 200
 
 
 def _say_why_it_waits(state: RetryCallState) -> None:
     """Log each pause: the free service allows a number of requests per hour, then refuses."""
     error = state.outcome.exception() if state.outcome else None
-    limited = (
-        isinstance(error, httpx.HTTPStatusError)
-        and error.response.status_code == httpx.codes.TOO_MANY_REQUESTS
-    )
+    reason = str(error) or type(error).__name__
+    if isinstance(error, httpx.HTTPStatusError):
+        reason = f"{error.response.status_code} {error.response.text[:REASON_LENGTH]}"
     log.warning(
         "weather_waiting",
-        reason="hourly limit of the free service reached" if limited else type(error).__name__,
+        reason=reason,
         next_try_in_seconds=round(state.next_action.sleep) if state.next_action else 0,
     )
 

@@ -29,6 +29,8 @@ def measure(name: str) -> dict[str, float]:
     from gridcast.timeutil import date_range  # noqa: PLC0415
 
     end = DAY + timedelta(days=DAYS)
+    if os.environ.get("CUDA_VISIBLE_DEVICES") != "-1" and not torch.cuda.is_available():
+        sys.exit("No NVIDIA card can be used, so there is nothing to compare.")
     series = load_series(Path("data"), end)
     if name == "chronos2":
         model = Chronos2()
@@ -57,7 +59,7 @@ def main() -> None:
                 environment["CUDA_VISIBLE_DEVICES"] = visible
             answer = subprocess.run(  # noqa: S603 - runs this file again
                 [sys.executable, __file__, "--measure", name],
-                env=environment, capture_output=True, text=True, check=True,
+                env=environment, stdout=subprocess.PIPE, text=True, check=True,
             )  # fmt: skip
             result = json.loads(answer.stdout.strip().splitlines()[-1])
             print(f"{name:10} {hardware:10} {result['seconds']:8.1f} s", end="")

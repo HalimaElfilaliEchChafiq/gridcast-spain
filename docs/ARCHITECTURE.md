@@ -86,14 +86,16 @@ Canary Islands. DuckDB runs SQL on the demand files:
 uv run gridcast query "SELECT zone, max(value) AS record FROM demand GROUP BY zone"
 ```
 
-Only one process writes at a time. A file lock makes a second one wait, for example when the daily
-refresh starts during a long download. Readers never see half a file, because each table is written
+Only one process at a time downloads or publishes. A file lock makes a second one wait, for example
+when the daily refresh starts during a long download. `train` and `compare` only add backtest files, so
+they do not hold the lock. Readers never see half a file, because each table is written
 next to the final one and then replaces it.
 
 ## Hosting without a server
 
 `scripts/export_static.ps1` (or `make static`) builds the dashboard as plain files that hold the
-published forecasts of the last 90 days. Upload `web/dist-static` to any static host. The what-if page
+published forecasts of the last 90 days. Upload `web/dist-static` to the root of any static host; an address with
+a folder, such as `example.com/gridcast/`, does not work. The what-if page
 then interpolates between stored scenarios instead of asking the model.
 
 ## Containers
