@@ -1,0 +1,73 @@
+name: gridcast-spain
+
+x-app: &app
+  image: gridcast-spain:1.0.0
+  build: .
+  env_file:
+    - path: .env
+      required: false
+  volumes:
+    - data:/data
+  security_opt:
+    - no-new-privileges:true
+  cap_drop: [ALL]
+
+services:
+  # Quick option: the latest weeks and small models, a few minutes. Skipped when data exists.
+  sample:
+    <<: *app
+    command: ["gridcast", "sample", "--if-empty"]
+    healthcheck: { disable: true }
+
+  app:
+    <<: *app
+    depends_on:
+      sample: { condition: service_completed_successfully }
+    ports:
+      - "127.0.0.1:${GRIDCAST_PORT:-8410}:8410"
+    restart: unless-stopped
+    mem_limit: 3g
+
+  # Every morning at 10:05, Madrid time: newest data in, tomorrow's forecast out.
+  scheduler:
+    <<: *app
+    command: ["gridcast", "schedule"]
+    healthcheck: { disable: true }
+    depends_on:
+      sample: { condition: service_completed_successfully }
+    restart: unless-stopped
+    mem_limit: 8g
+
+  # Full option: the whole history since 2018, then the complete backtest.
+  data:
+    <<: *app
+    profiles: [full]
+    command: ["gridcast", "data"]
+    healthcheck: { disable: true }
+
+  backtest:
+    <<: *app
+    profiles: [full]
+    command: ["gridcast", "backtest"]
+    healthcheck: { disable: true }
+
+  # Neural and pretrained models on an NVIDIA graphics card.
+  train:
+    <<: *app
+    image: gridcast-spain-train:1.0.0
+    build:
+      context: .
+      dockerfile: Dockerfile.train
+    profiles: [gpu]
+    command: ["gridcast", "train"]
+    healthcheck: { disable: true }
+    environment:
+      HF_HOME: /data/models
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - { driver: nvidia, count: 1, capabilities: [gpu] }
+
+volumes:
+  data:

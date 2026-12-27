@@ -1,0 +1,18 @@
+# syntax=docker/dockerfile:1.10
+# Training image with PyTorch and CUDA; needed only to reproduce the neural and pretrained models.
+FROM ghcr.io/astral-sh/uv:0.13.7-python3.12-trixie-slim
+RUN apt-get update \
+  && apt-get install --yes --no-install-recommends libgomp1 \
+  && rm -rf /var/lib/apt/lists/* \
+  && useradd --create-home --uid 10001 gridcast \
+  && install --directory --owner=gridcast /data
+WORKDIR /app
+ENV UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
+COPY pyproject.toml uv.lock README.md LICENSE ./
+RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-default-groups --group train --no-install-project
+COPY src/ src/
+RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-default-groups --group train --no-editable
+ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1 GRIDCAST_DATA_DIR=/data
+USER gridcast
+HEALTHCHECK NONE
+CMD ["gridcast", "train"]

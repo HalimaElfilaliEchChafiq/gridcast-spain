@@ -1,0 +1,14 @@
+*
+!src/
+!web/
+!pyproject.toml
+!uv.lock
+!README.md
+!LICENSE
+**/node_modules
+**/dist
+**/storybook-static
+**/__pycache__
+**/test-results
+**/playwright-report
+**/.env*
