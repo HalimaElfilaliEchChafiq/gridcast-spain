@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from gridcast.backtest.pipeline import backtest_dir, store_forecasts
@@ -21,12 +21,17 @@ Maker = Callable[[Sequence[Series], date], SequenceModel]
 
 @dataclass(frozen=True, slots=True)
 class SequencePlan:
-    """How to build a sequence model, what it sees and how many days one build serves."""
+    """How to build a sequence model, what it sees and how many days one build serves.
+
+    A model whose forecasts become a feature needs forecasts of older days too: the whole history
+    when it never learns, or a number of ``earlier_builds``, each trained on the days before it.
+    """
 
     make: Maker
     context_hours: int
     refit_days: int
     whole_history: bool = False
+    earlier_builds: int = 0
 
 
 def _loaded_once(load: Callable[[], SequenceModel]) -> Maker:
@@ -49,7 +54,7 @@ SEQUENCE: Mapping[str, SequencePlan] = {
     "mstl": SequencePlan(_loaded_once(lambda: StatisticalModel("mstl")), STATISTICAL_CONTEXT, 28),
     "ets": SequencePlan(_loaded_once(lambda: StatisticalModel("ets")), STATISTICAL_CONTEXT, 28),
     "chronos2": SequencePlan(_loaded_once(Chronos2), CHRONOS_CONTEXT, 28, whole_history=True),
-    "chronos2_tuned": SequencePlan(Chronos2.tuned, CHRONOS_CONTEXT, 182),
+    "chronos2_tuned": SequencePlan(Chronos2.tuned, CHRONOS_CONTEXT, 182, earlier_builds=8),
     "timesfm25": SequencePlan(_loaded_once(TimesFM25), CONTEXT, 28),
     "tirex2": SequencePlan(_loaded_once(TiRex2), CONTEXT, 28),
     "gru": SequencePlan(_neural("gru"), NEURAL_CONTEXT, 28),
@@ -63,12 +68,15 @@ def run_sequence_models(
 ) -> None:
     """Backtest the chosen sequence models and store their forecasts.
 
-    A model whose forecasts become a feature is replayed over the whole ``history``.
+    ``history`` is the span of the models that are replayed over every stored day.
     """
     series = load_series(root, period.end)
     for name in names:
         plan = SEQUENCE[name]
-        span = history if plan.whole_history else period
+        earlier = Period(
+            period.start - timedelta(days=plan.earlier_builds * plan.refit_days), period.end
+        )
+        span = history if plan.whole_history else earlier
         table = run_sequence(
             name, plan.make, series, span, backtest_dir(root) / "folds",
             plan.context_hours, plan.refit_days,

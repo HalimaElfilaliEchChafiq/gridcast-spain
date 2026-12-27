@@ -14,7 +14,7 @@ import polars as pl
 Array = npt.NDArray[np.float64]
 
 HALF_LIFE_DAYS = 4.0
-STRENGTH = 0.5
+STRENGTH = 0.25
 LIMIT = 0.05
 HOUR_REACH = 2
 HOURS = 24

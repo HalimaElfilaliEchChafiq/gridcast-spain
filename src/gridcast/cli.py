@@ -64,6 +64,7 @@ def weather(start: str = HISTORY_START, end: str = "") -> None:
 def data(start: str = HISTORY_START) -> None:
     """Download everything: demand, the operator's forecast and weather."""
     service.download(get_settings(), _day(start), date.today())
+    typer.echo("Data ready. Next step: gridcast backtest")
 
 
 @app.command()
@@ -73,6 +74,7 @@ def backtest(
     """Replay the last two years, build the final forecast and publish it."""
     last = _day(last_day) if last_day else None
     service.forecast_and_publish(get_settings(), service.full_scope(), last)
+    typer.echo("Ready. Open the dashboard to see the results.")
 
 
 @app.command()
