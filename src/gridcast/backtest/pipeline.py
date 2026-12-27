@@ -74,13 +74,11 @@ def run_tabular_models(
     """Backtest the chosen tabular models and store their forecasts."""
     for name in names:
         plan = TABULAR[name]
-        rows, inputs = features, None
+        rows = features
         if name in PRETRAINED_SOURCE:
-            inputs = read_forecasts(root, PRETRAINED_SOURCE[name])
-            rows = with_pretrained(features, inputs)
-        table = run_tabular(
-            name, plan.make, rows, period, backtest_dir(root) / "folds", plan.refit_days, inputs
-        )
+            rows = with_pretrained(features, read_forecasts(root, PRETRAINED_SOURCE[name]))
+        folder = backtest_dir(root) / "folds"
+        table = run_tabular(name, plan.make, rows, period, folder, plan.refit_days)
         store_forecasts(root, name, table)
 
 
@@ -88,7 +86,9 @@ def store_forecasts(root: Path, name: str, table: pl.DataFrame) -> None:
     """Write the forecasts of one model over the whole period."""
     path = backtest_dir(root) / f"{name}.parquet"
     path.parent.mkdir(parents=True, exist_ok=True)
-    table.write_parquet(path)
+    partial = path.with_suffix(".tmp")
+    table.write_parquet(partial)
+    partial.replace(path)
     log.info("model_ready", model=name, rows=table.height)
 
 

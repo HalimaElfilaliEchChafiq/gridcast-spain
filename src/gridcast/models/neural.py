@@ -59,7 +59,8 @@ _SPECIFIC: dict[str, tuple[type, dict[str, Any]]] = {
 def describe(kind: str) -> str:
     """Return the settings of a network as text."""
     network, specific = _SPECIFIC[kind]
-    return f"{network.__name__} {_COMMON} {specific} demand-only window scaling"
+    fields = f"{NeuralModel.max_steps} steps, {NeuralModel.history_days} days"
+    return f"{network.__name__} {_COMMON} {specific} {fields} demand-only window scaling"
 
 
 def _demand_only(statistics: Callable[..., tuple[Any, Any]], **inputs: Any) -> tuple[Any, Any]:

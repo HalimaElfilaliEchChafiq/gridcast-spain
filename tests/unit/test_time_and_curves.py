@@ -12,7 +12,12 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from gridcast.data.contracts import completeness, drop_impossible_values
-from gridcast.data.curves import CurveClient, to_hourly
+from gridcast.data.curves import (
+    FAILED_DAYS_LIMIT,
+    CurveClient,
+    SourceUnavailableError,
+    to_hourly,
+)
 from gridcast.data.store import Store
 from gridcast.timeutil import date_range, day_hours_utc, expected_hours, parse_curve_timestamp
 from gridcast.zones import ZONES, Zone
@@ -141,3 +146,36 @@ def test_points_between_five_minute_marks_are_ignored() -> None:
     hourly = to_hourly([*rows, ("2026-03-29 03:59", 8.1)], date(2026, 3, 29), zone)
     assert hourly["value"].to_list() == [800.0]
     assert hourly["samples"].to_list() == [12]
+
+
+@respx.mock
+def test_a_blocked_network_is_reported_at_once(tmp_path) -> None:
+    route = respx.get(url__startswith=BASE).mock(side_effect=httpx.ConnectError("blocked"))
+    with pytest.raises(SourceUnavailableError, match="does not answer"):
+        CurveClient(tmp_path, BASE).check(ZONES["national"])
+    assert route.call_count == 1
+
+
+@respx.mock
+def test_a_refusal_is_not_repeated_and_the_download_stops_after_several(tmp_path) -> None:
+    route = respx.get(url__startswith=BASE).respond(403)
+    client = CurveClient(tmp_path, BASE, workers=1)
+    client.check(ZONES["national"])
+    days = date_range(date(2025, 1, 1), date(2025, 3, 1))
+    with pytest.raises(SourceUnavailableError, match="days failed in a row"):
+        client.hourly(ZONES["ceuta"], "demand", days)
+    assert route.call_count == 1 + FAILED_DAYS_LIMIT
+
+
+@respx.mock
+def test_a_passing_problem_is_tried_again(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(CurveClient._request.retry, "sleep", lambda _seconds: None)  # type: ignore[attr-defined]
+    zone, day = ZONES["ceuta"], date(2025, 6, 1)
+    body = json.dumps({"values": [{"ts": t, "dem": v} for t, v in samples(day, zone)]})
+    good = httpx.Response(200, text=f"null({body});")
+    route = respx.get(url__startswith=BASE).mock(
+        side_effect=[httpx.Response(503), httpx.ReadTimeout("slow"), good]
+    )
+    frame = CurveClient(tmp_path, BASE).hourly(zone, "demand", [day])
+    assert route.call_count == 3
+    assert frame.height == 24

@@ -8,7 +8,6 @@ import polars as pl
 
 from gridcast.backtest.checkpoint import fingerprint, fold_forecast
 from gridcast.backtest.protocol import Fold, Period, folds, forecast_rows, training_rows
-from gridcast.features.build import TARGET
 from gridcast.models.tabular import TabularModel
 
 FORECAST_COLUMNS = ("zone", "ts", "day", "hour", "lead", "q0.5")
@@ -31,21 +30,17 @@ def run_tabular(
     period: Period,
     checkpoint_dir: Path,
     every: int = 7,
-    inputs: pl.DataFrame | None = None,
 ) -> pl.DataFrame:
     """Refit on every fold and return the median forecasts of the whole period.
 
-    ``inputs`` are the forecasts of another model that ``features`` were built from.
+    A finished fold is used again only while every feature and target it could see is the same.
     """
     lead = int(features["lead"][0])
-    ordered = features.select("zone", "day", "ts", TARGET).sort("zone", "ts")
+    ordered = features.sort("zone", "ts")
     parts = []
     for fold in folds(period, lead, every):
         before = pl.col("day") < fold.end
-        data = [_digest(ordered.filter(before))]
-        if inputs is not None:
-            data.append(_digest(inputs.filter(before).select("zone", "ts", "q0.5")))
-        key = fingerprint(make(), features.columns, *data)
+        key = fingerprint(make(), features.columns, _digest(ordered.filter(before)))
         parts.append(
             fold_forecast(checkpoint_dir, name, fold, key, partial(_forecast, make, features, fold))
         )

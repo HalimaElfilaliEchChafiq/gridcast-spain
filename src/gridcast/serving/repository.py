@@ -20,6 +20,8 @@ NAIVE_MODEL = "seasonal_naive_week"
 API_QUANTILES = ("q025", "q10", "q25", "q50", "q75", "q90", "q975")
 NORMAL_REACH_DAYS = 14
 PUBLISH_MARKER = "published.txt"
+# Raise it when the published tables change shape, so that older ones are made again.
+PUBLISH_FORMAT = 1
 RESIDUAL_LIMIT = 10.0
 RESIDUAL_BINS = 41
 SEASONS = {
@@ -52,7 +54,7 @@ class Repository:
     quality: pl.DataFrame = field(init=False)
 
     def __post_init__(self) -> None:
-        if not (self.root / "forecasts.parquet").exists():
+        if published_day(self.root) is None:
             raise FileNotFoundError(
                 "No forecast is published yet. Run `gridcast sample` for the quick "
                 "option or `gridcast backtest` for the whole history."
@@ -291,10 +293,19 @@ def _error(table: pl.DataFrame, column: str) -> float | None:
     return mape(known["actual"].to_numpy(), known[column].to_numpy())
 
 
+def published_day(root: Path) -> date | None:
+    """Return the last day of a finished publication that this version can read."""
+    marker = root / PUBLISH_MARKER
+    if not marker.exists():
+        return None
+    day, _, version = marker.read_text(encoding="utf-8").strip().partition(" ")
+    return date.fromisoformat(day) if version == str(PUBLISH_FORMAT) else None
+
+
 def published_at(root: Path) -> int:
     """Return a stamp that changes when new forecasts are published."""
     marker = root / PUBLISH_MARKER
-    return marker.stat().st_mtime_ns if marker.exists() else 0
+    return marker.stat().st_mtime_ns if published_day(root) else 0
 
 
 @lru_cache(maxsize=1)

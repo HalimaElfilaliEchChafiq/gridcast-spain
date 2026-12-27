@@ -1,8 +1,8 @@
 """Open-Meteo client: observed weather for training history, archived forecasts for everything else.
 
 The archive of past forecasts is aligned by lead time: ``lead_days = k`` is the value predicted
-``24 k`` hours before the valid time. ``known_at`` turns that into the instant the value could be
-read, which is what the issue-time cutoff compares against.
+``24 k`` hours before the valid time. It could be read ``PUBLICATION_LAG`` later, which is what the
+issue-time cutoff compares against.
 """
 
 import hashlib
@@ -37,19 +37,6 @@ LONG_RANGE = ("temperature_2m", "shortwave_radiation")
 MAX_LEAD_DAYS = 7
 PAUSE_SECONDS = 1.0
 FRESH_SECONDS = 3 * 3600
-
-
-def known_at(valid: datetime, lead_days: int) -> datetime:
-    """Return when a forecast for ``valid`` made ``lead_days`` earlier became available."""
-    return valid - timedelta(days=lead_days) + PUBLICATION_LAG
-
-
-def smallest_usable_lead(valid: datetime, issue: datetime) -> int:
-    """Return the freshest archived lead time that was already published at ``issue``."""
-    for lead in range(1, MAX_LEAD_DAYS + 1):
-        if known_at(valid, lead) <= issue:
-            return lead
-    raise ValueError(f"No archived forecast for {valid} was available at {issue}")
 
 
 class WeatherClient:
@@ -108,7 +95,9 @@ class WeatherClient:
             schema_overrides={"ts": pl.Datetime("us", "UTC")},
         )
         path.parent.mkdir(parents=True, exist_ok=True)
-        frame.write_parquet(path)
+        partial = path.with_suffix(".tmp")
+        frame.write_parquet(partial)
+        partial.replace(path)
         log.info("weather_downloaded", city=city.key, start=str(start), end=str(end))
         return frame
 

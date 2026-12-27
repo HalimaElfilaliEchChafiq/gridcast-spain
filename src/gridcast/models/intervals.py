@@ -4,8 +4,6 @@ Errors are measured relative to the forecast and pooled over neighbouring hours 
 Only errors of days that were complete at the issue time are used.
 """
 
-from datetime import date
-
 import numpy as np
 import numpy.typing as npt
 import polars as pl
@@ -65,8 +63,3 @@ def add_intervals(
             )
         )
     return pl.concat(parts).filter(pl.col("q0.1").is_not_nan()).drop("target")
-
-
-def first_day_with_intervals(first: date, lead: int = 1) -> date:
-    """Return the first day that can have calibrated intervals."""
-    return date.fromordinal(first.toordinal() + MIN_DAYS + lead)

@@ -20,6 +20,7 @@ from gridcast.serving.repository import (
     FINAL_MODEL,
     NAIVE_MODEL,
     NORMAL_REACH_DAYS,
+    PUBLISH_FORMAT,
     PUBLISH_MARKER,
 )
 from gridcast.timeutil import date_range, expected_hours
@@ -326,5 +327,5 @@ def publish(
         table.write_parquet(partial, compression="zstd")
         partial.replace(target / f"{name}.parquet")
     # Written last: running services read the tables again when this file changes.
-    (target / PUBLISH_MARKER).write_text(str(last), encoding="utf-8")
+    (target / PUBLISH_MARKER).write_text(f"{last} {PUBLISH_FORMAT}", encoding="utf-8")
     return target

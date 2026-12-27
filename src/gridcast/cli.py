@@ -3,20 +3,36 @@
 import logging
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import structlog
 import typer
 import uvicorn
+from typer.core import TyperGroup
 
 from gridcast import service
+from gridcast.data.curves import SourceUnavailableError
 from gridcast.data.pipeline import update_curves, update_weather
+from gridcast.data.store import Store
 from gridcast.scheduler import run_forever
 from gridcast.serving.export import EXPORT_DAYS, export_static
 from gridcast.settings import get_settings
 from gridcast.zones import ZONES
 
-app = typer.Typer(no_args_is_help=True, add_completion=False)
+
+class Commands(TyperGroup):
+    """Shows an unreachable source as one line instead of a stack trace."""
+
+    def invoke(self, ctx: Any) -> object:
+        """Run the command."""
+        try:
+            return super().invoke(ctx)
+        except SourceUnavailableError as error:
+            typer.echo(str(error), err=True)
+            raise typer.Exit(1) from error
+
+
+app = typer.Typer(cls=Commands, no_args_is_help=True, add_completion=False)
 HISTORY_START = "2018-01-01"
 FORECAST_HISTORY_START = "2024-01-01"
 
@@ -39,7 +55,7 @@ def demand(
     zone: Annotated[list[str] | None, typer.Option()] = None,
 ) -> None:
     """Download and check hourly demand."""
-    last = _day(end) if end else date.today()
+    last = _day(end) if end else service.today_in_spain()
     update_curves(get_settings(), "demand", zone or list(ZONES), _day(start), last)
 
 
@@ -50,20 +66,20 @@ def operator_forecast(
     zone: Annotated[list[str] | None, typer.Option()] = None,
 ) -> None:
     """Download the grid operator's own demand forecast, the reference to compare with."""
-    last = _day(end) if end else date.today()
+    last = _day(end) if end else service.today_in_spain()
     update_curves(get_settings(), "operator_forecast", zone or list(ZONES), _day(start), last)
 
 
 @app.command()
 def weather(start: str = HISTORY_START, end: str = "") -> None:
     """Download observed weather and archived weather forecasts."""
-    update_weather(get_settings(), _day(start), _day(end) if end else date.today())
+    update_weather(get_settings(), _day(start), _day(end) if end else service.today_in_spain())
 
 
 @app.command()
 def data(start: str = HISTORY_START) -> None:
     """Download everything: demand, the operator's forecast and weather."""
-    service.download(get_settings(), _day(start), date.today())
+    service.download(get_settings(), _day(start), service.today_in_spain())
     typer.echo("Data ready. Next step: gridcast backtest")
 
 
@@ -104,8 +120,23 @@ def week_ahead(
     last_day: Annotated[str, typer.Option(help="Last day to forecast; default yesterday.")] = "",
 ) -> None:
     """Replay a year of weekly forecasts of daily demand and print the errors."""
-    last = _day(last_day) if last_day else date.today() - timedelta(days=1)
+    last = _day(last_day) if last_day else service.today_in_spain() - timedelta(days=1)
     typer.echo(service.week_ahead_scores(get_settings(), last))
+
+
+@app.command("perfect-weather")
+def perfect_weather(
+    last_day: Annotated[str, typer.Option(help="Last day of the year; default yesterday.")] = "",
+) -> None:
+    """Show what measured weather, which nobody has in advance, would pretend to gain."""
+    last = _day(last_day) if last_day else service.today_in_spain() - timedelta(days=1)
+    typer.echo(service.perfect_weather_scores(get_settings(), last))
+
+
+@app.command()
+def query(sql: Annotated[str, typer.Argument(help="SQL over the view `demand`.")]) -> None:
+    """Run SQL on the stored demand."""
+    typer.echo(Store(get_settings().data_dir).query(sql))
 
 
 @app.command()
@@ -121,7 +152,7 @@ def sample(
     if_empty: Annotated[bool, typer.Option(help="Do nothing when forecasts exist.")] = False,
 ) -> None:
     """Quick option: download the latest weeks, train small models and publish."""
-    today = date.today()
+    today = service.today_in_spain()
     settings = get_settings()
     if if_empty and service.is_published(settings):
         typer.echo("Forecasts are already published; nothing to do.")
@@ -147,7 +178,7 @@ def export(
 def refresh() -> None:
     """Daily job: download the newest data and forecast tomorrow."""
     settings = get_settings()
-    service.refresh(settings, service.current_scope(settings, date.today()))
+    service.refresh(settings, service.current_scope(settings, service.today_in_spain()))
 
 
 @app.command()

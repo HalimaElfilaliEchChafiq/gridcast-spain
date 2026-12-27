@@ -50,12 +50,13 @@ def load_series(root: Path, end: date, zones: Sequence[str] = tuple(ZONES)) -> l
 
 
 def _seen(series: Sequence[Series], fold: Fold) -> bytes:
-    """Return the demand that a fold can depend on, zone by zone."""
+    """Return the demand and the covariates that a fold can depend on, zone by zone."""
     parts = []
     for item in series:
         end = datetime(fold.end.year, fold.end.month, fold.end.day, tzinfo=UTC)
         stop = max(0, item.position(end))
-        parts += [item.zone.encode(), item.demand[:stop].tobytes(), item.observed[:stop].tobytes()]
+        known = (item.demand, item.observed, item.covariates)
+        parts += [item.zone.encode(), *(values[:stop].tobytes() for values in known)]
     return b"".join(parts)
 
 

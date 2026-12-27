@@ -84,6 +84,22 @@ def test_curves_are_checked_stored_and_reported(tmp_path) -> None:
     assert (tmp_path / "reports" / "demand_ceuta.json").exists()
 
 
+@respx.mock
+def test_one_impossible_value_becomes_a_gap_and_stops_nothing(tmp_path) -> None:
+    def answer(request: httpx.Request) -> httpx.Response:
+        rows = samples(date.fromisoformat(request.url.params["fecha"]), ZONES["ceuta"], 25.0)
+        wrong = {i for i, (t, _) in enumerate(rows) if t.endswith(("05:00", "05:30"))}
+        values = [{"ts": t, "dem": 9e6 if i in wrong else v} for i, (t, v) in enumerate(rows)]
+        return httpx.Response(200, text=f"null({json.dumps({'values': values})});")
+
+    respx.get(url__startswith=BASE).mock(side_effect=answer)
+    settings = Settings(data_dir=tmp_path, curve_base_url=BASE, _env_file=None)
+    span = (date(2025, 3, 1), date(2025, 3, 2))
+    reports = pipeline.update_curves(settings, "demand", ["ceuta", "melilla"], *span)
+    assert [r["zone"] for r in reports] == ["ceuta", "melilla"]
+    assert reports[0]["flagged"] == {"2025-03-01": {"hours": 23, "expected": 24}}
+
+
 def test_the_store_answers_sql_and_explains_missing_data(tmp_path) -> None:
     store = Store(tmp_path)
     with pytest.raises(FileNotFoundError, match="gridcast data"):

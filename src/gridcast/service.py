@@ -1,13 +1,20 @@
 """What the command line and the scheduler run: download, forecast, publish."""
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import polars as pl
 import structlog
+from filelock import FileLock, Timeout
 
+from gridcast.backtest.ablation import (
+    MEASURED_DELAY,
+    download_measured_weather,
+    perfect_weather,
+)
 from gridcast.backtest.dataset import build_dataset, newest_complete_day
 from gridcast.backtest.pipeline import (
     FINAL_MODEL,
@@ -22,12 +29,13 @@ from gridcast.backtest.pipeline import (
 )  # fmt: skip
 from gridcast.backtest.protocol import Period
 from gridcast.backtest.week_ahead import run_week_ahead, score_week_ahead
+from gridcast.data.curves import CurveClient, SourceUnavailableError
 from gridcast.data.pipeline import update_curves, update_weather
 from gridcast.data.store import Store
 from gridcast.models import ensemble, intervals
 from gridcast.models.tabular import GradientBoosting
 from gridcast.serving.publish import OPERATOR, publish
-from gridcast.serving.repository import PUBLISH_MARKER
+from gridcast.serving.repository import published_day
 from gridcast.settings import Settings
 from gridcast.zones import ZONES
 
@@ -62,6 +70,27 @@ class Scope:
     members: Sequence[str]
 
 
+def today_in_spain() -> date:
+    """Return the date in Madrid; a container usually runs on universal time."""
+    return datetime.now(ZONES["peninsula"].tz).date()
+
+
+@contextmanager
+def only_writer(settings: Settings) -> Iterator[None]:
+    """Let one process at a time change the data; a second one waits for its turn."""
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    lock = FileLock(settings.data_dir / "writing.lock")
+    try:
+        lock.acquire(timeout=0)
+    except Timeout:
+        log.info("waiting", reason="another gridcast process is writing to the same folder")
+        lock.acquire()
+    try:
+        yield
+    finally:
+        lock.release()
+
+
 def full_scope() -> Scope:
     """Return the scope behind the published results."""
     first = HISTORY_START + timedelta(days=WARM_UP_DAYS)
@@ -82,12 +111,31 @@ def current_scope(settings: Settings, today: date) -> Scope:
 
 
 def download(settings: Settings, start: date, today: date) -> None:
-    """Download demand, the operator's forecast and weather, including tomorrow's forecast."""
+    """Download demand, the operator's forecast and weather, including tomorrow's forecast.
+
+    The operator's forecast is only a reference: without it, everything else still works.
+    """
     tomorrow = today + timedelta(days=1)
     zones = list(ZONES)
-    update_curves(settings, "demand", zones, start, tomorrow)
-    update_curves(settings, "operator_forecast", zones, max(start, OPERATOR_START), tomorrow)
-    update_weather(settings, start, tomorrow + timedelta(days=1))
+    with only_writer(settings):
+        check_source(settings)
+        update_curves(settings, "demand", zones, start, tomorrow)
+        try:
+            update_curves(
+                settings, "operator_forecast", zones, max(start, OPERATOR_START), tomorrow
+            )
+        except SourceUnavailableError as error:
+            log.warning("operator_forecast_missing", error=str(error))
+        update_weather(settings, start, tomorrow + timedelta(days=1))
+
+
+def check_source(settings: Settings) -> None:
+    """Fail within seconds when the grid operator cannot be reached."""
+    client = CurveClient(settings.data_dir / "cache" / "curves", settings.curve_base_url)
+    try:
+        client.check(ZONES["national"])
+    finally:
+        client.close()
 
 
 def _anchored(last: date, days: int) -> date:
@@ -127,8 +175,7 @@ def is_published(settings: Settings) -> bool:
 
 def newest_published_day(settings: Settings) -> date | None:
     """Return the last day of the finished publication; the marker is written after the tables."""
-    marker = settings.data_dir / "app" / PUBLISH_MARKER
-    return date.fromisoformat(marker.read_text("utf-8").strip()) if marker.exists() else None
+    return published_day(settings.data_dir / "app")
 
 
 def choose_members(root: Path, scope: Scope, last_day: date) -> Sequence[str]:
@@ -151,13 +198,20 @@ def forecast_and_publish(settings: Settings, scope: Scope, last_day: date | None
     The best ensemble needs the pretrained models of ``gridcast train``. When their forecasts do
     not reach the last day, the models that run on any processor take over.
     """
+    with only_writer(settings):
+        _forecast_and_publish(settings, scope, last_day)
+
+
+def _forecast_and_publish(settings: Settings, scope: Scope, last_day: date | None) -> None:
     root = settings.data_dir
     last = last_day or last_forecast_day(settings)
     zones = Store(root).zones("demand")
     features = build_dataset(root, scope.first_day, last + timedelta(days=1), zones=zones)
     period = Period(_anchored(last, scope.replay_days), last + timedelta(days=1))
     chosen = choose_members(root, scope, last)
-    run_tabular_models(root, features, period, [m for m in chosen if m in TABULAR])
+    # The smaller ensemble is always computed: it is the reference for computers without a card.
+    needed = [name for name in TABULAR if name in {*chosen, *scope.members}]
+    run_tabular_models(root, features, period, needed)
     results = (FINAL_MODEL, CPU_MODEL)
     tables = {k: v for k, v in stored_forecasts(root).items() if k not in results}
     replayed = pl.col("day").is_between(period.start, period.end, closed="left")
@@ -165,8 +219,7 @@ def forecast_and_publish(settings: Settings, scope: Scope, last_day: date | None
     final, weights = combine(members, features)
     store_forecasts(root, FINAL_MODEL, final)
     Store(root).write_table("ensemble_weights", weights)
-    if chosen == BEST_MEMBERS and set(CPU_MEMBERS) <= set(tables):
-        # The version for computers without a graphics card, for comparison.
+    if chosen == BEST_MEMBERS:
         smaller = {name: tables[name].filter(replayed) for name in CPU_MEMBERS}
         tables[CPU_MODEL] = combine(smaller, features)[0]
         store_forecasts(root, CPU_MODEL, tables[CPU_MODEL])
@@ -201,6 +254,14 @@ def week_ahead_scores(settings: Settings, last_day: date) -> str:
     return _printed(score_week_ahead(table))
 
 
+def perfect_weather_scores(settings: Settings, last_day: date) -> str:
+    """Compare forecast weather with the measured weather that nobody has in advance."""
+    end = last_day + timedelta(days=1) - MEASURED_DELAY
+    period = Period(end - timedelta(days=EVALUATION_DAYS), end)
+    download_measured_weather(settings.data_dir, period)
+    return _printed(perfect_weather(settings.data_dir, full_scope().first_day, period))
+
+
 def operator_table(settings: Settings) -> dict[str, pl.DataFrame]:
     """Return the grid operator's published forecast in the format of a model."""
     store = Store(settings.data_dir)
@@ -225,7 +286,7 @@ def refresh(settings: Settings, scope: Scope) -> None:
 
     The download starts ten days before the newest stored day, so a pause leaves no gap.
     """
-    today = datetime.now(ZONES["peninsula"].tz).date()
+    today = today_in_spain()
     start = newest_complete_day(settings.data_dir) - timedelta(days=REFRESH_DAYS)
     download(settings, start, today)
     forecast_and_publish(settings, scope, today + timedelta(days=1))

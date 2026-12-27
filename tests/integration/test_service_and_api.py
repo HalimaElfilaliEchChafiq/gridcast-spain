@@ -4,6 +4,7 @@ import json
 import time
 from collections.abc import Iterator
 from datetime import date, datetime, timedelta
+from threading import Thread
 
 import numpy as np
 import polars as pl
@@ -11,8 +12,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from gridcast import scheduler, service
+from gridcast.backtest import ablation
 from gridcast.backtest.protocol import Period
 from gridcast.backtest.week_ahead import ISSUE_WEEKDAY, run_week_ahead, score_week_ahead
+from gridcast.data.curves import SourceUnavailableError
+from gridcast.data.store import Store
 from gridcast.serving import api
 from gridcast.serving.export import export_static
 from gridcast.serving.repository import PUBLISH_MARKER, open_repository
@@ -135,6 +139,81 @@ def test_new_forecasts_are_served_without_a_restart(published: Settings) -> None
     assert open_repository(folder) is not before
 
 
+def test_tables_of_another_format_are_not_served(published: Settings) -> None:
+    marker = published.data_dir / "app" / PUBLISH_MARKER
+    written = marker.read_text(encoding="utf-8")
+    try:
+        marker.write_text(written.split()[0], encoding="utf-8")
+        assert not service.is_published(published)
+        with pytest.raises(FileNotFoundError, match="gridcast sample"):
+            open_repository(published.data_dir / "app")
+    finally:
+        marker.write_text(written, encoding="utf-8")
+
+
+def test_the_best_ensemble_also_gives_the_one_for_a_processor(published, monkeypatch) -> None:
+    monkeypatch.setattr(service, "CPU_MEMBERS", service.SAMPLE_MEMBERS)
+    monkeypatch.setattr(service, "BEST_MEMBERS", ("lightgbm", "chronos2_tuned"))
+    root = published.data_dir
+    tuned = service.stored_forecasts(root)["ridge"]
+    service.store_forecasts(root, "chronos2_tuned", tuned)
+    monkeypatch.setattr(service, "PRETRAINED_SOURCE", {"hybrid": "chronos2_tuned"})
+    seen = {}
+    monkeypatch.setattr(service, "publish", lambda _root, tables, *_: seen.update(tables))
+    try:
+        service.forecast_and_publish(published, service.sample_scope(TODAY), LAST_FORECAST)
+    finally:
+        for name in ("chronos2_tuned", service.CPU_MODEL):
+            (root / "backtest" / f"{name}.parquet").unlink(missing_ok=True)
+    assert {"ensemble", service.CPU_MODEL, "ridge", "lightgbm", "chronos2_tuned"} <= set(seen)
+    weights = pl.read_parquet(root / "ensemble_weights.parquet")
+    assert "chronos2_tuned" in weights.columns
+
+
+def test_two_writers_take_turns(tmp_path) -> None:
+    settings = Settings(data_dir=tmp_path, _env_file=None)
+    order: list[str] = []
+
+    def second() -> None:
+        with service.only_writer(settings):
+            order.append("second")
+
+    with service.only_writer(settings):
+        waiting = Thread(target=second)
+        waiting.start()
+        time.sleep(0.2)
+        order.append("first")
+    waiting.join(timeout=5)
+    assert order == ["first", "second"]
+
+
+def test_a_missing_reference_forecast_does_not_stop_the_download(tmp_path, monkeypatch) -> None:
+    done = []
+
+    def curves(_settings, kind: str, *_: object) -> None:
+        if kind == "operator_forecast":
+            raise SourceUnavailableError("down")
+        done.append(kind)
+
+    monkeypatch.setattr(service, "check_source", lambda _s: None)
+    monkeypatch.setattr(service, "update_curves", curves)
+    monkeypatch.setattr(service, "update_weather", lambda *_: done.append("weather"))
+    service.download(Settings(data_dir=tmp_path, _env_file=None), TODAY, TODAY)
+    assert done == ["demand", "weather"]
+
+
+def test_measured_weather_is_compared_with_forecasts(published, monkeypatch) -> None:
+    monkeypatch.setattr(ablation, "MODEL", "ridge")
+    root = published.data_dir
+    store = Store(root)
+    store.write_table(ablation.MEASURED, store.read_table("weather_forecast"))
+    period = Period(TODAY - timedelta(days=14), TODAY)
+    table = ablation.perfect_weather(root, date(2025, 8, 20), period)
+    assert table.columns == ["zone", "forecast_weather", "measured_weather"]
+    assert set(table["zone"]) == set(SIZES)
+    assert (table["measured_weather"] < 5).all()
+
+
 def test_ensemble_weights_sum_to_one(published: Settings) -> None:
     weights = pl.read_parquet(published.data_dir / "ensemble_weights.parquet")
     totals = weights.select(pl.sum_horizontal("ridge", "lightgbm")).to_series()
@@ -192,7 +271,7 @@ def test_scope_follows_the_stored_history(published: Settings) -> None:
 def test_daily_job_runs_after_the_issue_time_and_survives_a_failure(monkeypatch) -> None:
     job = scheduler.build_scheduler().get_jobs()[0]
     fields = {f.name: str(f) for f in job.trigger.fields}
-    assert (fields["hour"], fields["minute"]) == ("10", "5")
+    assert (fields["hour"], fields["minute"]) == ("10-22", "5")
     now = datetime(2025, 11, 20, 10, 5, tzinfo=ZONES["peninsula"].tz)
     for newest, at, missed in [
         (date(2025, 11, 20), now, True),
@@ -209,6 +288,10 @@ def test_daily_job_runs_after_the_issue_time_and_survives_a_failure(monkeypatch)
         raise RuntimeError("the network is down")
 
     monkeypatch.setattr(service, "current_scope", broken)
+    monkeypatch.setattr(scheduler, "missed_today", lambda *_: True)
+    scheduler.daily_job()
+    assert calls == [1]
+    monkeypatch.setattr(scheduler, "missed_today", lambda *_: False)
     scheduler.daily_job()
     assert calls == [1]
 

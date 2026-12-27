@@ -7,7 +7,14 @@ from pathlib import Path
 from gridcast.backtest.pipeline import backtest_dir, store_forecasts
 from gridcast.backtest.protocol import Period
 from gridcast.backtest.sequence_run import Maker, SequencePlan, load_series, run_sequence
-from gridcast.models.foundation import CONTEXT, TUNING_SETTINGS, Chronos2, TimesFM25, TiRex2
+from gridcast.models.foundation import (
+    CARDS,
+    CONTEXT,
+    TUNING_SETTINGS,
+    Chronos2,
+    TimesFM25,
+    TiRex2,
+)
 from gridcast.models.neural import CONTEXT as NEURAL_CONTEXT
 from gridcast.models.neural import NeuralModel, describe
 from gridcast.models.sequence import SequenceModel, Series
@@ -36,17 +43,26 @@ def _neural(kind: str) -> SequencePlan:
     )  # fmt: skip
 
 
+_CHRONOS = CARDS["chronos2"].revision
 SEQUENCE: Mapping[str, SequencePlan] = {
     "mstl": SequencePlan(_loaded_once(lambda: StatisticalModel("mstl")), STATISTICAL_CONTEXT, 28),
     "ets": SequencePlan(
         _loaded_once(lambda: StatisticalModel("ets")), STATISTICAL_CONTEXT, 28, settings=ETS_FORM
     ),
-    "chronos2": SequencePlan(_loaded_once(Chronos2), CHRONOS_CONTEXT, 28, whole_history=True),
-    "chronos2_tuned": SequencePlan(
-        Chronos2.tuned, CHRONOS_CONTEXT, 182, earlier_builds=8, settings=TUNING_SETTINGS
+    "chronos2": SequencePlan(
+        _loaded_once(Chronos2), CHRONOS_CONTEXT, 28, whole_history=True, settings=_CHRONOS
     ),
-    "timesfm25": SequencePlan(_loaded_once(TimesFM25), CONTEXT, 28),
-    "tirex2": SequencePlan(_loaded_once(TiRex2), CONTEXT, 28),
+    "chronos2_tuned": SequencePlan(
+        Chronos2.tuned,
+        CHRONOS_CONTEXT,
+        182,
+        earlier_builds=8,
+        settings=f"{_CHRONOS} {TUNING_SETTINGS}",
+    ),
+    "timesfm25": SequencePlan(
+        _loaded_once(TimesFM25), CONTEXT, 28, settings=CARDS["timesfm25"].revision
+    ),
+    "tirex2": SequencePlan(_loaded_once(TiRex2), CONTEXT, 28, settings=CARDS["tirex2"].revision),
     **{kind: _neural(kind) for kind in ("gru", "nhits", "tft")},
 }
 

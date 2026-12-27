@@ -4,8 +4,6 @@ from datetime import UTC, date, datetime, timedelta
 
 import polars as pl
 import pytest
-from hypothesis import given
-from hypothesis import strategies as st
 
 from gridcast.data.abnormal import mask_expression, reason_for
 from gridcast.data.calendar import (
@@ -16,7 +14,6 @@ from gridcast.data.calendar import (
     holiday_name,
     holiday_share,
 )
-from gridcast.data.weather import known_at, smallest_usable_lead
 from gridcast.zones import CITIES, ZONES
 
 
@@ -48,24 +45,6 @@ def test_calendar_table() -> None:
     assert frame["august_depth"].to_list() == [16, 0]
     assert frame["christmas_period"].to_list() == [0, 1]
     assert calendar_row(ZONES["balearic"], date(2025, 8, 16))["is_weekend"] == 1
-
-
-@given(
-    st.datetimes(datetime(2024, 2, 1), datetime(2026, 12, 1)),
-    st.integers(min_value=1, max_value=120),
-)
-def test_no_weather_forecast_is_used_before_it_was_published(issue: datetime, ahead: int) -> None:
-    issue = issue.replace(tzinfo=UTC)
-    valid = issue + timedelta(hours=ahead)
-    lead = smallest_usable_lead(valid, issue)
-    assert known_at(valid, lead) <= issue
-    assert lead == 1 or known_at(valid, lead - 1) > issue
-
-
-def test_too_distant_forecast_is_refused() -> None:
-    issue = datetime(2025, 1, 1, tzinfo=UTC)
-    with pytest.raises(ValueError, match="No archived forecast"):
-        smallest_usable_lead(issue + timedelta(days=9), issue)
 
 
 def test_blackout_mask_covers_the_mainland_only() -> None:

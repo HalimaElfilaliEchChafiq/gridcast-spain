@@ -34,8 +34,12 @@ def update_curves(
     try:
         for key in zones:
             zone = ZONES[key]
-            frame = client.hourly(zone, kind, date_range(start, end))
-            frame = drop_impossible_values(frame, key)
+            raw = client.hourly(zone, kind, date_range(start, end))
+            frame = drop_impossible_values(raw, key)
+            if frame.height < raw.height:
+                log.warning(
+                    "impossible_hours", zone=key, kind=kind, hours=raw.height - frame.height
+                )
             demand_contract(key).validate(frame)
             store.write_series(kind, key, frame)
             report = completeness(frame, zone, start, end)

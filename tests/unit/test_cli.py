@@ -7,9 +7,10 @@ import pytest
 from typer.testing import CliRunner
 
 from gridcast import cli
+from gridcast.data.curves import SourceUnavailableError
 from gridcast.settings import Settings
 
-TODAY = date.today()
+TODAY = cli.service.today_in_spain()
 SETTINGS = Settings(_env_file=None)
 
 
@@ -73,6 +74,17 @@ def test_the_sample_is_skipped_when_forecasts_exist(
     assert calls[1][2] == TODAY + timedelta(days=1)
 
 
+def test_an_unreachable_source_is_one_clear_line(monkeypatch: pytest.MonkeyPatch) -> None:
+    def blocked(*_: object) -> None:
+        raise SourceUnavailableError("the service does not answer")
+
+    monkeypatch.setattr(cli.service, "download", blocked)
+    result = CliRunner().invoke(cli.app, ["data"])
+    assert result.exit_code == 1
+    assert "does not answer" in result.output
+    assert "Traceback" not in result.output
+
+
 def test_the_other_commands_start(calls: list[tuple], monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(cli.service, "current_scope", lambda *_: "scope")
     run("refresh")
@@ -80,6 +92,8 @@ def test_the_other_commands_start(calls: list[tuple], monkeypatch: pytest.Monkey
     run("serve", "--port", "9000")
     monkeypatch.setattr(cli.service, "week_ahead_scores", lambda _, last: f"until {last}")
     assert "until 2025-12-25" in run("week-ahead", "--last-day", "2025-12-25")
+    monkeypatch.setattr(cli.service, "perfect_weather_scores", lambda _, last: f"weather {last}")
+    assert "weather 2025-12-25" in run("perfect-weather", "--last-day", "2025-12-25")
     assert calls[0] == ("refresh", "scope")
     assert calls[1] == ("schedule",)
     assert calls[2][1]["port"] == 9000

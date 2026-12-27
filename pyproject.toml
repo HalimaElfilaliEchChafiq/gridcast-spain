@@ -10,6 +10,7 @@ dependencies = [
   "apscheduler>=3.11,<4",
   "duckdb>=2.0",
   "fastapi>=0.168",
+  "filelock>=4",
   "holidays>=0.111",
   "httpx>=0.28",
   "lightgbm>=4.7",

@@ -36,12 +36,15 @@ def demand_contract(zone: str) -> pa.DataFrameSchema:
 
 
 def drop_impossible_values(frame: pl.DataFrame, zone: str) -> pl.DataFrame:
-    """Remove zero or negative demand outside the known abnormal periods.
+    """Remove demand that the system cannot have: nothing or less, or far above its record.
 
     An electricity system never consumes exactly nothing unless it is blacked out, so such values
-    are telemetry gaps. They become missing hours that the completeness report lists.
+    are telemetry gaps. They become missing hours that the completeness report lists, and one wrong
+    value never stops the other systems.
     """
-    return frame.filter((pl.col("value") > 0) | mask_expression(zone))
+    value = pl.col("value")
+    low = (value > 0) | (mask_expression(zone) & (value == 0))
+    return frame.filter(low & (value <= HIGHEST_DEMAND[zone]))
 
 
 def drop_frozen_values(frame: pl.DataFrame, column: str = "value") -> pl.DataFrame:
