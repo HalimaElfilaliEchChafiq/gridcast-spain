@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import { addDays, clock, energy, megawatts, percent, signed } from './format';
+import { addDays, changeOf, clock, energy, megawatts, percent, signed } from './format';
 
 describe('numbers', () => {
   it('keeps a decimal only for small systems', () => {
     expect(megawatts(31488.4)).toBe('31,488');
     expect(megawatts(4.64)).toBe('4.6');
+  });
+  it('writes a small change of a large system without decimals', () => {
+    expect(changeOf(39_903)(34.2)).toBe('34');
+    expect(changeOf(41)(0.52)).toBe('0.5');
   });
   it('chooses the energy unit by size', () => {
     expect(energy(750_000)).toEqual({ value: '750', unit: 'GWh' });

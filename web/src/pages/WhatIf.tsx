@@ -10,7 +10,7 @@ import { Figure } from '../components/Figure';
 import { Loaded, Skeleton } from '../components/States';
 import { useCompact } from '../lib/compact';
 import { api, isStatic, type Scenario } from '../lib/api';
-import { longDay, megawatts, percent, signed } from '../lib/format';
+import { changeOf, longDay, megawatts, percent, signed } from '../lib/format';
 import { useForecast, useZones } from '../lib/queries';
 import { useView } from '../lib/view';
 
@@ -27,7 +27,7 @@ function ScenarioChart({ data, timezone }: { data: Scenario; timezone: string })
     <EChart
       className="chart-scenario"
       option={option}
-      label={`Scenario against the forecast: evening peak ${signed(data.evening_peak_change, megawatts)} megawatts`}
+      label={`Scenario against the forecast: evening peak ${signed(data.evening_peak_change, changeOf(Math.max(...data.changed)))} megawatts`}
     />
   );
 }
@@ -131,13 +131,13 @@ export function WhatIfPage() {
             <dl className="figures">
               <Figure
                 label="Evening peak"
-                value={signed(data.evening_peak_change, megawatts)}
+                value={signed(data.evening_peak_change, changeOf(Math.max(...data.changed)))}
                 unit="MW"
                 detail="between 18:00 and 23:00"
               />
               <Figure
                 label="Highest hour"
-                value={signed(data.peak_change, megawatts)}
+                value={signed(data.peak_change, changeOf(Math.max(...data.changed)))}
                 unit="MW"
                 detail={`now ${megawatts(Math.max(...data.changed))} MW`}
               />

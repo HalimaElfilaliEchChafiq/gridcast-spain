@@ -16,6 +16,11 @@ export function megawatts(value: number): string {
   return (Math.abs(value) < SMALL_SYSTEM_MW ? oneDigit : whole).format(value);
 }
 
+/** A change in power, as precise as the peak it belongs to. */
+export function changeOf(peak: number): (value: number) => string {
+  return (value) => (peak < SMALL_SYSTEM_MW ? oneDigit : whole).format(value);
+}
+
 /** Daily energy: MWh for the islands, GWh for large systems. */
 export function energy(megawattHours: number): { value: string; unit: string } {
   return megawattHours >= 10 * GIGAWATT_HOUR
