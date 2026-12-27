@@ -1337,10 +1337,25 @@ button.legend-item:disabled {
   }
 }
 @media (width <= 560px) {
-  /* A line of its own from the start: otherwise the header grows when the typeface arrives. */
-  .topbar-tools:has(.stepper) {
-    flex: 1 0 100%;
-    justify-content: flex-end;
+  /* Name and day selector share one line, whatever typeface is loaded. */
+  .brand {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .stepper {
+    min-inline-size: 204px;
+  }
+  .stepper-day {
+    inline-size: 132px;
+    padding-inline: var(--space-2);
+  }
+  .board-peak::after {
+    content: ' MW';
+  }
+  .scores {
+    min-inline-size: 0;
   }
   .map-label {
     font-size: 27px;

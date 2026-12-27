@@ -38,6 +38,7 @@ for (const { path, heading } of PAGES) {
 }
 
 test('nothing jumps while a page loads', async ({ page }) => {
+  test.slow(); // Six pages, each held back on purpose.
   await page.addInitScript(() => {
     const seen = window as unknown as { shift: number };
     seen.shift = 0;
@@ -51,8 +52,10 @@ test('nothing jumps while a page loads', async ({ page }) => {
     await new Promise((resolve) => setTimeout(resolve, 400));
     await route.continue();
   });
-  for (const path of ['/', '/forecast', '/backtest', '/leaderboard', '/what-if', '/data']) {
+  for (const { path, heading } of PAGES) {
     await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+    await page.waitForLoadState('networkidle');
     await expect(page.locator('.skeleton')).toHaveCount(0);
     await page.waitForTimeout(300);
     const shift = await page.evaluate(() => (window as unknown as { shift: number }).shift);
@@ -144,6 +147,7 @@ test('the leaderboard sorts by any column', async ({ page }) => {
     'aria-sort',
     'ascending',
   );
+  await expect(page.locator('.scores tbody td:nth-child(3)').first()).toBeInViewport({ ratio: 1 });
   const cells = await page.locator('.scores tbody td:nth-child(3)').allTextContents();
   const values = cells.map((text) => Number.parseFloat(text));
   expect(values.length).toBeGreaterThan(2);

@@ -5,6 +5,7 @@ import { Loaded, Skeleton } from '../components/States';
 import type { Quality } from '../lib/api';
 import { MONTHS, dayOfYear, localDay, percent, shortDay } from '../lib/format';
 import { useQuality, useZones } from '../lib/queries';
+import { runs } from '../lib/runs';
 import { useView } from '../lib/view';
 
 const STATUS = {
@@ -17,25 +18,6 @@ const STATUS = {
 const MADRID = 'Europe/Madrid';
 /** The end of a period is the first instant after it. */
 const lastDay = (period: Quality['flagged'][number]) => localDay(period.end, MADRID, -1);
-
-type Day = Quality['days'][number];
-interface Run {
-  first: Day;
-  last: Day;
-  look: string;
-}
-
-/** Neighbouring days that look the same become one bar: thousands of elements are slow on a phone. */
-function runs(days: Day[]): Run[] {
-  const found: Run[] = [];
-  for (const day of days) {
-    const look = day.status === 'abnormal' && day.expected === 23 ? 'short' : day.status;
-    const open = found.at(-1);
-    if (open?.look === look && dayOfYear(day.day) === dayOfYear(open.last.day) + 1) open.last = day;
-    else found.push({ first: day, last: day, look });
-  }
-  return found;
-}
 
 function DayCalendar({ data }: { data: Quality }) {
   const years = new Map<string, Quality['days']>();
