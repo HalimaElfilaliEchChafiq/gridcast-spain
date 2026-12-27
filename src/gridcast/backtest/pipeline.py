@@ -16,6 +16,7 @@ from gridcast.features.build import TARGET
 from gridcast.models.baselines import BASELINES, seasonal_naive
 from gridcast.models.correction import correct_recent_error
 from gridcast.models.ensemble import rolling_ensemble
+from gridcast.models.hybrid import LinearStart, with_pretrained
 from gridcast.models.intervals import add_intervals
 from gridcast.models.tabular import (
     CatBoost,
@@ -39,12 +40,18 @@ class TabularPlan:
     refit_days: int = 7
 
 
+POOLED_ROUNDS = 2500
+STACKED = ("hybrid", "hybrid_zone")
+PRETRAINED_SOURCE = "chronos2"
 TABULAR: Mapping[str, TabularPlan] = {
     "ridge": TabularPlan(ridge),
     "random_forest": TabularPlan(random_forest, 28),
     "lightgbm": TabularPlan(GradientBoosting),
     "lightgbm_zone": TabularPlan(lambda: PerZone(GradientBoosting)),
     "catboost": TabularPlan(CatBoost, 28),
+    "linear_trees": TabularPlan(lambda: PerZone(LinearStart)),
+    "hybrid": TabularPlan(lambda: LinearStart(rounds=POOLED_ROUNDS)),
+    "hybrid_zone": TabularPlan(lambda: PerZone(LinearStart)),
 }
 
 
@@ -59,8 +66,11 @@ def run_tabular_models(
     """Backtest the chosen tabular models and store their forecasts."""
     for name in names:
         plan = TABULAR[name]
+        rows = features
+        if name in STACKED:
+            rows = with_pretrained(features, read_forecasts(root, PRETRAINED_SOURCE))
         table = run_tabular(
-            name, plan.make, features, period, backtest_dir(root) / "folds", plan.refit_days
+            name, plan.make, rows, period, backtest_dir(root) / "folds", plan.refit_days
         )
         store_forecasts(root, name, table)
 
@@ -71,6 +81,17 @@ def store_forecasts(root: Path, name: str, table: pl.DataFrame) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     table.write_parquet(path)
     log.info("model_ready", model=name, rows=table.height)
+
+
+def read_forecasts(root: Path, name: str) -> pl.DataFrame:
+    """Return the stored forecasts of one model."""
+    return pl.read_parquet(backtest_dir(root) / f"{name}.parquet")
+
+
+def newest_forecast(root: Path, name: str) -> object:
+    """Return the last day a model has forecast, or ``None`` when it has never run."""
+    path = backtest_dir(root) / f"{name}.parquet"
+    return pl.read_parquet(path, columns=["day"])["day"].max() if path.exists() else None
 
 
 def stored_forecasts(root: Path) -> dict[str, pl.DataFrame]:

@@ -1,3 +1,4 @@
+import { scenarioFromFactors } from './scenario';
 import type { components } from './schema';
 
 type Schemas = components['schemas'];
@@ -61,10 +62,23 @@ export const api = {
   },
   quality: (zone: string) => read<Quality>(url(`quality/${zone}`, `quality/${zone}`)),
   scenario: (request: ScenarioRequest, signal: AbortSignal) =>
-    read<Scenario>('/api/scenario', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(request),
-      signal,
-    }),
+    isStatic ? storedScenario(request) : askScenario(request, signal),
 };
+
+function askScenario(request: ScenarioRequest, signal: AbortSignal): Promise<Scenario> {
+  return read<Scenario>('/api/scenario', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
+    signal,
+  });
+}
+
+async function storedScenario(request: ScenarioRequest): Promise<Scenario> {
+  const place = `${request.zone}/${request.day}`;
+  const [day, factors] = await Promise.all([
+    api.forecast(request.zone, request.day),
+    read<Record<string, number[]>>(url('', `scenario/${place}`)),
+  ]);
+  return scenarioFromFactors(day, factors, request);
+}

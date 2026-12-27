@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from pathlib import Path
 
 import polars as pl
 import structlog
@@ -10,8 +11,11 @@ import structlog
 from gridcast.backtest.dataset import build_dataset, newest_complete_day
 from gridcast.backtest.pipeline import (
     FINAL_MODEL,
+    PRETRAINED_SOURCE,
+    TABULAR,
     baselines,
     combine,
+    newest_forecast,
     run_tabular_models,
     store_forecasts,
     stored_forecasts,
@@ -32,7 +36,9 @@ WARM_UP_DAYS = 181
 FOLD_ANCHOR_DAYS = 28
 REFRESH_DAYS = 10
 EVALUATION_DAYS = 365
-CPU_MEMBERS = ("ridge", "lightgbm", "lightgbm_zone")
+# Chosen on the validation year. The first group needs the forecasts of `gridcast train`.
+BEST_MEMBERS = ("hybrid", "hybrid_zone", "chronos2_tuned")
+CPU_MEMBERS = ("ridge", "lightgbm_zone", "linear_trees")
 SAMPLE_MEMBERS = ("ridge", "lightgbm")
 SAMPLE_DAYS = 100
 SAMPLE_BACKTEST_DAYS = 50
@@ -87,8 +93,10 @@ def train(settings: Settings, last_day: date, names: Sequence[str]) -> None:
     """Backtest the neural and pretrained models up to ``last_day``; needs the train extras."""
     from gridcast.backtest.sequence_plans import SEQUENCE, run_sequence_models  # noqa: PLC0415
 
-    period = Period(_anchored(last_day, full_scope().replay_days), last_day + timedelta(days=1))
-    run_sequence_models(settings.data_dir, period, names or tuple(SEQUENCE))
+    scope, end = full_scope(), last_day + timedelta(days=1)
+    period = Period(_anchored(last_day, scope.replay_days), end)
+    history = Period(_anchored(scope.first_day, 1), end)
+    run_sequence_models(settings.data_dir, period, history, names or tuple(SEQUENCE))
 
 
 def is_published(settings: Settings) -> bool:
@@ -96,20 +104,29 @@ def is_published(settings: Settings) -> bool:
     return (settings.data_dir / "app" / "forecasts.parquet").exists()
 
 
+def choose_members(root: Path, scope: Scope, last_day: date) -> Sequence[str]:
+    """Return the best ensemble when its pretrained parts reach the last day."""
+    needed = (PRETRAINED_SOURCE, *(m for m in BEST_MEMBERS if m not in TABULAR))
+    ready = all(newest_forecast(root, name) == last_day for name in needed)
+    return BEST_MEMBERS if ready and scope.members == CPU_MEMBERS else scope.members
+
+
 def forecast_and_publish(settings: Settings, scope: Scope, last_day: date | None = None) -> None:
     """Replay the past, forecast up to ``last_day`` and write the tables of the dashboard.
 
-    Models that were backtested on a GPU take part as long as their forecasts reach the last day;
-    otherwise the processor-only models form the ensemble.
+    The best ensemble needs the pretrained models of ``gridcast train``. When their forecasts do
+    not reach the last day, the models that run on any processor take over.
     """
     root = settings.data_dir
     last = last_day or newest_complete_day(root) + timedelta(days=2)
     zones = Store(root).zones("demand")
     features = build_dataset(root, scope.first_day, last + timedelta(days=1), zones=zones)
     period = Period(_anchored(last, scope.replay_days), last + timedelta(days=1))
-    run_tabular_models(root, features, period, scope.members)
+    chosen = choose_members(root, scope, last)
+    run_tabular_models(root, features, period, [m for m in chosen if m in TABULAR])
     tables = {k: v for k, v in stored_forecasts(root).items() if k != FINAL_MODEL}
-    members = {k: v for k, v in tables.items() if v["day"].max() == last}
+    replayed = pl.col("day").is_between(period.start, period.end, closed="left")
+    members = {name: tables[name].filter(replayed) for name in chosen}
     final, weights = combine(members, features)
     store_forecasts(root, FINAL_MODEL, final)
     Store(root).write_table("ensemble_weights", weights)

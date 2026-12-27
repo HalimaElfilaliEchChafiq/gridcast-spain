@@ -7,7 +7,8 @@ from pathlib import Path
 
 BANNED = (
     "lorem", "ipsum", "welcome to", "seamless", "revolutioni[sz]e", "cutting-edge", "unleash",
-    "todo", "fixme", r"v2", "version 2", "revamp(ed)?", "rewrit(e|ten)", "rebuilt", "redesign",
+    "todo", "fixme", r"v2(?!\.\d)",
+    "version 2", "revamp(ed)?", "rewrit(e|ten)", "rebuilt", "redesign",
     "new version", "old version", "legacy", "previous version", "migrated from",
 )  # fmt: skip
 PATTERN = re.compile(r"(?<![\w-])(" + "|".join(BANNED) + r")(?![\w-])", re.IGNORECASE)

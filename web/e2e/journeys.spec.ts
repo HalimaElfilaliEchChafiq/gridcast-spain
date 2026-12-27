@@ -1,13 +1,17 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
+// The synthetic grid used in CI has no peninsula series.
+const ZONE = process.env['GRIDCAST_ZONE'] ?? 'peninsula';
+const ZONE_NAME = ZONE === 'national' ? 'Spain' : 'Peninsula';
+
 const PAGES = [
   { path: '/', heading: /\d{4}$/ },
-  { path: '/forecast?zone=peninsula', heading: 'Peninsula' },
-  { path: '/backtest?zone=peninsula', heading: /^Backtest/ },
-  { path: '/leaderboard?zone=peninsula', heading: 'Leaderboard' },
-  { path: '/what-if?zone=peninsula', heading: /^What if/ },
-  { path: '/data?zone=peninsula', heading: /^Data checks/ },
+  { path: `/forecast?zone=${ZONE}`, heading: ZONE_NAME },
+  { path: `/backtest?zone=${ZONE}`, heading: /^Backtest/ },
+  { path: `/leaderboard?zone=${ZONE}`, heading: 'Leaderboard' },
+  { path: `/what-if?zone=${ZONE}`, heading: /^What if/ },
+  { path: `/data?zone=${ZONE}`, heading: /^Data checks/ },
 ];
 
 test.beforeEach(({ page }) => {
@@ -37,15 +41,15 @@ test('choosing a system and a day keeps both in the address', async ({ page }) =
   await page.goto('/');
   await page
     .getByRole('navigation', { name: 'Electricity systems' })
-    .getByRole('link', { name: /^Peninsula/ })
+    .getByRole('link', { name: new RegExp(`^${ZONE_NAME}`) })
     .click();
-  await expect(page).toHaveURL(/\/forecast\?.*zone=peninsula/);
+  await expect(page).toHaveURL(new RegExp(`/forecast\\?.*zone=${ZONE}`));
   await page.getByRole('button', { name: 'Previous day' }).click();
   await expect(page).toHaveURL(/day=\d{4}-\d{2}-\d{2}/);
 });
 
 test('the actual demand can be hidden and shown', async ({ page }) => {
-  await page.goto('/forecast?zone=peninsula');
+  await page.goto(`/forecast?zone=${ZONE}`);
   await page.getByRole('button', { name: 'Previous day' }).click();
   await page.getByRole('button', { name: 'Previous day' }).click();
   const toggle = page.getByRole('button', { name: 'Actual demand' });
@@ -54,7 +58,7 @@ test('the actual demand can be hidden and shown', async ({ page }) => {
 });
 
 test('a warmer day changes the scenario, and reset brings it back', async ({ page }) => {
-  await page.goto('/what-if?zone=peninsula');
+  await page.goto(`/what-if?zone=${ZONE}`);
   const slider = page.getByRole('slider');
   await slider.focus();
   const answer = page.waitForResponse('**/api/scenario');
@@ -67,7 +71,7 @@ test('a warmer day changes the scenario, and reset brings it back', async ({ pag
 });
 
 test('the leaderboard sorts by any column', async ({ page }) => {
-  await page.goto('/leaderboard?zone=peninsula');
+  await page.goto(`/leaderboard?zone=${ZONE}`);
   await page.getByRole('button', { name: 'MAPE' }).click();
   await expect(page.getByRole('columnheader', { name: 'MAPE' })).toHaveAttribute(
     'aria-sort',
@@ -79,8 +83,8 @@ test('the palette opens with the keyboard', async ({ page }, info) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await page.keyboard.press('Control+k');
-  await page.getByPlaceholder('Search systems and pages').fill('balearic');
+  await page.getByPlaceholder('Search systems and pages').fill('tenerife');
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/zone=balearic/);
+  await expect(page).toHaveURL(/zone=tenerife/);
   expect(info.errors).toHaveLength(0);
 });

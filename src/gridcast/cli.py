@@ -2,6 +2,7 @@
 
 import logging
 from datetime import date, datetime, timedelta
+from pathlib import Path
 from typing import Annotated
 
 import structlog
@@ -11,6 +12,7 @@ import uvicorn
 from gridcast import service
 from gridcast.data.pipeline import update_curves, update_weather
 from gridcast.scheduler import run_forever
+from gridcast.serving.export import EXPORT_DAYS, export_static
 from gridcast.settings import get_settings
 from gridcast.zones import ZONES
 
@@ -96,6 +98,18 @@ def sample(
     service.download(settings, today - timedelta(days=service.SAMPLE_DAYS), today)
     service.forecast_and_publish(settings, service.sample_scope(today), today + timedelta(days=1))
     typer.echo("Ready. Open the dashboard to see tomorrow's forecast.")
+
+
+@app.command()
+def export(
+    folder: Annotated[Path, typer.Argument(help="Where to write the files.")] = Path(
+        "web/public/static"
+    ),
+    days: int = EXPORT_DAYS,
+) -> None:
+    """Write the published forecasts as files, for a dashboard without a server."""
+    count = export_static(get_settings().data_dir / "app", folder, days)
+    typer.echo(f"{count} files written to {folder}")
 
 
 @app.command()

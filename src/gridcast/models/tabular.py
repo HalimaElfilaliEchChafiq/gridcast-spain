@@ -95,6 +95,7 @@ GBM_PARAMETERS: Mapping[str, Any] = {
     "verbosity": -1,
     "seed": 7,
 }
+NOISY_LAGS = ("lag_364d", "lag_3d", "lag_8d", "lag_14d", "lag_21d", "lag_28d", "lag_35d")
 CATEGORICAL = ("zone", "weekday", "month")
 
 
@@ -106,7 +107,7 @@ class GradientBoosting:
     rounds: int = 2500
     half_life_days: float | None = None
     threads: int = 4
-    drop: tuple[str, ...] = ("lag_364d",)
+    drop: tuple[str, ...] = field(default_factory=lambda: NOISY_LAGS)
     booster: lgb.Booster | None = None
 
     def _matrix(self, frame: pl.DataFrame) -> pl.DataFrame:
@@ -194,7 +195,7 @@ class PerZoneScikit:
     """A scikit-learn regressor per zone on the same relative features."""
 
     make: Callable[[], Any]
-    history_days: int = 1100
+    history_days: int = 5000
     fitted: dict[str, Any] = field(default_factory=dict)
 
     @staticmethod

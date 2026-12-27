@@ -1,5 +1,6 @@
 """From stored data to published forecasts to HTTP answers."""
 
+import json
 import time
 from collections.abc import Iterator
 from datetime import date, timedelta
@@ -11,9 +12,10 @@ from fastapi.testclient import TestClient
 
 from gridcast import scheduler, service
 from gridcast.serving import api
+from gridcast.serving.export import export_static
 from gridcast.serving.repository import PUBLISH_MARKER, open_repository
 from gridcast.settings import Settings
-from tests.conftest import LAST_FORECAST, SIZES, TODAY
+from tests.synthetic import LAST_FORECAST, SIZES, TODAY
 
 
 @pytest.fixture
@@ -134,6 +136,24 @@ def test_the_dashboard_opens_for_page_addresses_only(tmp_path) -> None:
     assert client.get("/leaderboard").text == "<title>GridCast</title>"
     assert client.get("/missing.js").status_code == 404
     assert client.get("/api/missing").status_code == 404
+
+
+def test_the_static_export_answers_like_the_server(
+    client: TestClient, published: Settings, tmp_path
+) -> None:
+    export_static(published.data_dir / "app", tmp_path, days=3)
+    for name, address in {
+        "zones": "zones",
+        "leaderboard": "leaderboard",
+        f"forecast/tenerife/{TODAY}": f"forecast/tenerife?day={TODAY}",
+        "backtest/national/ridge": "backtest/national?model=ridge",
+    }.items():
+        stored = json.loads((tmp_path / f"{name}.json").read_text(encoding="utf-8"))
+        assert stored == client.get(f"/api/{address}").json()
+    factors = json.loads(
+        (tmp_path / f"scenario/national/{LAST_FORECAST}.json").read_text(encoding="utf-8")
+    )
+    assert factors["0"] == [1.0] * 24
 
 
 def test_scope_follows_the_stored_history(published: Settings) -> None:

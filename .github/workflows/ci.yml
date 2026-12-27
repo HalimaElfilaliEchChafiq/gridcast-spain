@@ -1,0 +1,126 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python checks and tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - run: uv run ruff format --check
+      - run: uv run ruff check
+      - run: uv run mypy
+      - run: uv run bandit --quiet --recursive src
+      - run: uv run pip-audit --skip-editable
+      - name: Repository guards
+        run: |
+          uv run python scripts/check_tracked_files.py
+          uv run python scripts/check_no_emoji.py
+          uv run python scripts/check_copy.py
+      - name: Secrets in the whole history
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --no-banner
+      - run: uv run pytest --cov --cov-report=term --ignore tests/training
+
+  web:
+    name: Dashboard checks and tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11.13.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format
+      - run: pnpm lint
+      - run: pnpm audit --prod
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm build-storybook
+
+  stack:
+    name: Containers and user journeys
+    runs-on: ubuntu-latest
+    needs: [python, web]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
+        with:
+          recursive: true
+          dockerfile: "Dockerfile*"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Build the image
+        run: docker compose build app
+      - name: Publish forecasts for a synthetic grid
+        run: |
+          uv sync --frozen
+          uv run python -m tests.synthetic seed
+          chmod -R a+rX seed
+          docker compose run --rm -v "$PWD/seed:/seed:ro" sample cp -r /seed/. /data/
+      - name: Start the stack
+        run: docker compose up --detach --wait app
+      - name: Smoke test
+        run: |
+          curl --fail --silent http://127.0.0.1:8410/ | grep "GridCast"
+          curl --fail --silent http://127.0.0.1:8410/api/forecast/national | grep '"q50"'
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11.13.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: User journeys
+        working-directory: web
+        env:
+          GRIDCAST_ZONE: national
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+          pnpm e2e
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: gridcast-spain:1.0.0
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - if: always()
+        run: docker compose logs --no-color | tail -100
+
+  links:
+    name: Links in the documentation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          # The project page goes live with the portfolio site; the dashboard runs on your computer.
+          args: >-
+            --no-progress --max-retries 3
+            --exclude "halima-elfilali-portfolio.netlify.app/projects/gridcast"
+            --exclude "127.0.0.1" --exclude "localhost"
+            README.md CONTRIBUTING.md CHANGELOG.md docs

@@ -2,7 +2,7 @@
 
 import time
 from collections.abc import Callable, Sequence
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import polars as pl
@@ -17,6 +17,8 @@ from gridcast.timeutil import date_range
 from gridcast.zones import ZONES
 
 log = structlog.get_logger()
+
+MIN_CONTEXT = timedelta(days=60)
 
 
 def load_series(root: Path, end: date, zones: Sequence[str] = tuple(ZONES)) -> list[Series]:
@@ -51,6 +53,7 @@ def run_sequence(
                 window(item, day, context_hours)
                 for item in series
                 for day in date_range(fold.start, fold.end)
+                if day >= item.start.date() + MIN_CONTEXT
             ]
             result = forecast_table(windows, model.predict(windows))
             path.parent.mkdir(parents=True, exist_ok=True)
