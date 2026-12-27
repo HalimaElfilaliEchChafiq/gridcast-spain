@@ -1,0 +1,63 @@
+:root {
+  --bg: #f6f8f9;
+  --surface: #ffffff;
+  --sunken: #edf1f3;
+  --line: #d9e0e4;
+  --line-strong: #7d8b95;
+  --ink: #14212b;
+  --ink-2: #475763;
+  --ink-3: #5b6a75;
+
+  --forecast: #1557b0;
+  --forecast-soft: #e6eef8;
+  --band-95: rgb(21 87 176 / 0.1);
+  --band-80: rgb(21 87 176 / 0.16);
+  --band-50: rgb(21 87 176 / 0.24);
+  --actual: #14212b;
+  --operator: #7a4fa3;
+  --temperature: #0f766e;
+  --issue: #c65a08;
+  --issue-soft: #fdf1e6;
+
+  --success: #1b7f4b;
+  --warning: #8a6100;
+  --danger: #b3261e;
+
+  --below-3: #0b6e75;
+  --below-2: #5ea5aa;
+  --below-1: #b9d9db;
+  --normal: #eef1f2;
+  --above-1: #ecc9a6;
+  --above-2: #cf8b4b;
+  --above-3: #96500f;
+
+  --heat-1: #f0f5fb;
+  --heat-2: #c9dcf2;
+  --heat-3: #92b8e4;
+  --heat-4: #4f88cc;
+  --heat-5: #1d5bab;
+  --heat-6: #0c3670;
+
+  --font-ui: 'Schibsted Grotesk Variable', system-ui, sans-serif;
+  --font-data: 'IBM Plex Mono', ui-monospace, monospace;
+  --text-xs: 0.75rem;
+  --text-s: 0.8125rem;
+  --text-m: 0.875rem;
+  --text-l: 1rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 2.5rem;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --radius: 4px;
+  --popover-shadow: 0 8px 28px rgb(20 33 43 / 0.16);
+  --scrim: rgb(20 33 43 / 0.32);
+  --quick: 160ms cubic-bezier(0.2, 0, 0, 1);
+  --board-width: 292px;
+}

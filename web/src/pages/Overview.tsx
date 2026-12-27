@@ -1,0 +1,82 @@
+import { Link } from 'react-router';
+
+import { SpainMap } from '../charts/SpainMap';
+import { Figure } from '../components/Figure';
+import { Loaded, Skeleton } from '../components/States';
+import { energy, hour, longDay, megawatts, percent, signed } from '../lib/format';
+import { useOverview, useZones } from '../lib/queries';
+import { useView } from '../lib/view';
+
+export function OverviewPage() {
+  const { day, params } = useView();
+  const query = useOverview(day);
+  const scores = useZones();
+  return (
+    <Loaded query={query} skeleton={<Skeleton className="skeleton-page" />}>
+      {(data) => {
+        const national = data.zones.find((zone) => zone.key === 'national');
+        const score = scores.data?.find((zone) => zone.key === 'national');
+        const total = national && energy(national.energy);
+        const ranked = data.zones
+          .filter((zone) => zone.key !== 'national')
+          .sort((a, b) => Math.abs(b.versus_normal) - Math.abs(a.versus_normal))
+          .slice(0, 5);
+        const link = (zone: string) => {
+          const next = new URLSearchParams(params);
+          next.set('zone', zone);
+          return { pathname: '/forecast', search: next.toString() };
+        };
+        return (
+          <article className="page overview">
+            <header className="page-head">
+              <h1>{longDay(data.day)}</h1>
+              <p>Forecast issued the day before at 10:00, Madrid time.</p>
+            </header>
+            <SpainMap zones={data.zones} />
+            <aside className="overview-side">
+              {national && total && (
+                <section>
+                  <h2>Spain</h2>
+                  <dl className="figures figures-stack">
+                    <Figure
+                      label="Peak demand"
+                      value={megawatts(national.peak)}
+                      unit="MW"
+                      detail={`in the hour from ${hour(national.peak_hour)}`}
+                    />
+                    <Figure
+                      label="Energy over the day"
+                      value={total.value}
+                      unit={total.unit}
+                      detail={`${signed(national.versus_normal, percent)} against the seasonal normal`}
+                    />
+                    <Figure
+                      label="Error the day before"
+                      value={
+                        national.yesterday_mape === null
+                          ? 'Pending'
+                          : percent(national.yesterday_mape)
+                      }
+                      detail={score ? `${percent(score.mape)} on average` : undefined}
+                    />
+                  </dl>
+                </section>
+              )}
+              <section>
+                <h2>Furthest from normal</h2>
+                <ul className="rank">
+                  {ranked.map((zone) => (
+                    <li key={zone.key}>
+                      <Link to={link(zone.key)}>{zone.name}</Link>
+                      <span>{signed(zone.versus_normal, percent)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </aside>
+          </article>
+        );
+      }}
+    </Loaded>
+  );
+}

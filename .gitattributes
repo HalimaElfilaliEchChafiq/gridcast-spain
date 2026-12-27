@@ -1,3 +1,7 @@
 * text=auto eol=lf
 *.ps1 text eol=crlf
 *.png binary
+
+web/openapi.json linguist-generated=true
+web/src/lib/schema.d.ts linguist-generated=true
+web/pnpm-lock.yaml linguist-generated=true

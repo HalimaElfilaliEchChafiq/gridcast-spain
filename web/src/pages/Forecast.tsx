@@ -1,0 +1,140 @@
+import { CalendarDays, TriangleAlert } from 'lucide-react';
+import { useMemo, useState } from 'react';
+
+import { EChart } from '../charts/EChart';
+import { forecastOption, type Layers } from '../charts/forecastOption';
+import { Figure } from '../components/Figure';
+import { Loaded, Skeleton } from '../components/States';
+import type { DayForecast } from '../lib/api';
+import { addDays, energy, hour, longDay, megawatts, percent } from '../lib/format';
+import { useForecast, useZones } from '../lib/queries';
+import { useView } from '../lib/view';
+
+function ForecastChart({ day, previous }: { day: DayForecast; previous?: DayForecast }) {
+  const hasActual = day.hours.some((point) => point.actual !== null);
+  const hasOperator = day.hours.some((point) => point.operator !== null);
+  const [layers, setLayers] = useState<Layers>({ actual: true, operator: true });
+  const option = useMemo(() => forecastOption(day, previous, layers), [day, previous, layers]);
+  const toggle = (key: keyof Layers) => {
+    setLayers((current) => ({ ...current, [key]: !current[key] }));
+  };
+  return (
+    <section className="chart-block" aria-label="Forecast chart">
+      <div className="legend">
+        <span className="legend-item">
+          <i className="swatch-line forecast" />
+          Forecast
+        </span>
+        <span className="legend-item">
+          <i className="swatch-band" />
+          50, 80 and 95% ranges
+        </span>
+        <button
+          type="button"
+          className="legend-item"
+          aria-pressed={layers.actual}
+          disabled={!hasActual}
+          onClick={() => {
+            toggle('actual');
+          }}
+        >
+          <i className="swatch-line actual" />
+          Actual demand
+        </button>
+        <button
+          type="button"
+          className="legend-item"
+          aria-pressed={layers.operator}
+          disabled={!hasOperator}
+          onClick={() => {
+            toggle('operator');
+          }}
+        >
+          <i className="swatch-line operator" />
+          {hasOperator ? 'Grid operator forecast' : 'No operator forecast here'}
+        </button>
+      </div>
+      <EChart
+        className="chart-forecast"
+        option={option}
+        label={`Hourly forecast for ${longDay(day.day)}: peak ${megawatts(day.peak)} megawatts at ${hour(day.peak_hour)}`}
+      />
+    </section>
+  );
+}
+
+export function ForecastPage() {
+  const { zone, day, first } = useView();
+  const query = useForecast(zone, day);
+  const before = day && first && day > first ? addDays(day, -1) : undefined;
+  const previous = useForecast(zone, before);
+  const zones = useZones();
+  const info = zones.data?.find((item) => item.key === zone);
+
+  return (
+    <Loaded query={query} skeleton={<Skeleton className="skeleton-page" />}>
+      {(data) => {
+        const total = energy(data.energy);
+        const peak = data.hours.find((point) => point.hour === data.peak_hour);
+        return (
+          <article className="page">
+            <header className="page-head">
+              <h1>{info?.name ?? zone}</h1>
+              <p>
+                {longDay(data.day)}
+                {data.timezone === 'Atlantic/Canary' && ', Canary time, one hour behind Madrid'}
+              </p>
+              {data.holiday && (
+                <p className="flag">
+                  <CalendarDays size={16} aria-hidden="true" />
+                  {data.holiday}
+                </p>
+              )}
+              {data.abnormal && (
+                <p className="flag flag-warning">
+                  <TriangleAlert size={16} aria-hidden="true" />
+                  {data.abnormal}
+                </p>
+              )}
+            </header>
+            <dl className="figures">
+              <Figure
+                label="Forecast peak"
+                value={megawatts(data.peak)}
+                unit="MW"
+                detail={
+                  peak &&
+                  `80% range ${megawatts(peak.q10)} to ${megawatts(peak.q90)}, from ${hour(data.peak_hour)}`
+                }
+              />
+              <Figure label="Energy" value={total.value} unit={total.unit} detail="over the day" />
+              <Figure
+                label="Error on this day"
+                value={data.mape === null ? 'Pending' : percent(data.mape, 2)}
+                detail={
+                  data.mape === null
+                    ? 'when the day is complete'
+                    : info && `${percent(info.mape, 2)} on average`
+                }
+              />
+              <Figure
+                label="Grid operator"
+                value={data.operator_mape === null ? 'None' : percent(data.operator_mape, 2)}
+                detail="error, revised during the day"
+              />
+              <Figure
+                label="Same day last week"
+                value={data.naive_mape === null ? 'Pending' : percent(data.naive_mape, 2)}
+                detail="error of the simple guess"
+              />
+            </dl>
+            <ForecastChart
+              day={data}
+              previous={previous.data?.day === before ? previous.data : undefined}
+            />
+          </article>
+        );
+      }}
+    </Loaded>
+  );
+}

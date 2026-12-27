@@ -1,0 +1,65 @@
+import { NavLink, useLocation } from 'react-router';
+
+import { megawatts, percent } from '../lib/format';
+import { useOverview } from '../lib/queries';
+import { useView } from '../lib/view';
+import { Skeleton } from './States';
+import { Sparkline } from './Sparkline';
+
+const ISLANDS = new Set([
+  'gran_canaria',
+  'tenerife',
+  'lanzarote_fuerteventura',
+  'la_palma',
+  'la_gomera',
+  'el_hierro',
+]);
+const ZONE_PAGES = ['/forecast', '/backtest', '/what-if', '/data'];
+
+/** Navigation and data in one: every system with the shape and peak of the chosen day. */
+export function SystemsBoard() {
+  const { zone, day, params } = useView();
+  const overview = useOverview(day);
+  const { pathname } = useLocation();
+  const target = ZONE_PAGES.find((page) => pathname.startsWith(page)) ?? '/forecast';
+
+  return (
+    <nav className="board" aria-label="Electricity systems">
+      <div className="board-head">
+        <span>System</span>
+        <span>Peak, MW</span>
+      </div>
+      {overview.data ? (
+        <ul>
+          {overview.data.zones.map((item) => {
+            const next = new URLSearchParams(params);
+            next.set('zone', item.key);
+            const active = pathname !== '/' && pathname !== '/leaderboard' && item.key === zone;
+            return (
+              <li key={item.key}>
+                <NavLink
+                  to={{ pathname: target, search: next.toString() }}
+                  className={`board-row${active ? ' is-active' : ''}${ISLANDS.has(item.key) ? ' is-nested' : ''}`}
+                  aria-current={active ? 'true' : undefined}
+                >
+                  <span className="board-name">
+                    {item.name}
+                    <small>
+                      {item.yesterday_mape === null
+                        ? 'no actuals yet'
+                        : `${percent(item.yesterday_mape)} error the day before`}
+                    </small>
+                  </span>
+                  <Sparkline values={item.shape} />
+                  <span className="board-peak">{megawatts(item.peak)}</span>
+                </NavLink>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        Array.from({ length: 12 }, (_, i) => <Skeleton key={i} className="skeleton-row" />)
+      )}
+    </nav>
+  );
+}

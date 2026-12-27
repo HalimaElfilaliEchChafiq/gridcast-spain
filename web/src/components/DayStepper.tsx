@@ -1,0 +1,51 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+
+import { addDays } from '../lib/format';
+import { useView } from '../lib/view';
+
+export function DayStepper() {
+  const { day, first, last, update } = useView();
+  if (!day || !first || !last) return <div className="stepper" />;
+  const go = (next: string) => {
+    update({ day: next });
+  };
+  return (
+    <div className="stepper">
+      <button
+        type="button"
+        className="icon-button"
+        aria-label="Previous day"
+        disabled={day <= first}
+        onClick={() => {
+          go(addDays(day, -1));
+        }}
+      >
+        <ChevronLeft size={18} aria-hidden="true" />
+      </button>
+      <label>
+        <span className="visually-hidden">Forecast day</span>
+        <input
+          type="date"
+          value={day}
+          min={first}
+          max={last}
+          onChange={(event) => {
+            const next = event.target.value;
+            if (next >= first && next <= last) go(next);
+          }}
+        />
+      </label>
+      <button
+        type="button"
+        className="icon-button"
+        aria-label="Next day"
+        disabled={day >= last}
+        onClick={() => {
+          go(addDays(day, 1));
+        }}
+      >
+        <ChevronRight size={18} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}

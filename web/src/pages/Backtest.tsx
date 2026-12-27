@@ -1,0 +1,237 @@
+import { useState, type CSSProperties } from 'react';
+
+import { heatStep, HEAT_STEPS } from '../charts/scales';
+import { Figure } from '../components/Figure';
+import { Picker } from '../components/Picker';
+import { Loaded, Skeleton } from '../components/States';
+import { isStatic, type Backtest } from '../lib/api';
+import { addDays, hour, percent, shortDay, signed } from '../lib/format';
+import { useBacktest, useLeaderboard, useZones } from '../lib/queries';
+import { useView } from '../lib/view';
+
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const WEEKDAY_NAMES = [
+  'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
+]; // prettier-ignore
+const PERIODS = [
+  { value: '365', label: 'All days' },
+  { value: '90', label: 'Last 90 days' },
+  { value: '30', label: 'Last 30 days' },
+];
+
+function HeatMap({ data }: { data: Backtest }) {
+  const values = data.heatmap.map((cell) => cell.mape);
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  const worst = data.heatmap.reduce((a, b) => (b.mape > a.mape ? b : a));
+  const [focus, setFocus] = useState(worst);
+  const cell =
+    data.heatmap.find((c) => c.weekday === focus.weekday && c.hour === focus.hour) ?? worst;
+  return (
+    <section className="heat-block">
+      <div className="section-head">
+        <h2>Error by weekday and hour</h2>
+        <p aria-live="polite">
+          {WEEKDAY_NAMES[cell.weekday]} from {hour(cell.hour)}: <b>{percent(cell.mape, 2)}</b>
+          {cell.weekday === worst.weekday && cell.hour === worst.hour && ', the hardest hour'}
+        </p>
+      </div>
+      <table className="heat">
+        <thead>
+          <tr>
+            <th scope="col">
+              <span className="visually-hidden">Weekday</span>
+            </th>
+            {Array.from({ length: 24 }, (_, h) => (
+              <th key={h} scope="col">
+                {String(h).padStart(2, '0')}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {WEEKDAYS.map((name, weekday) => (
+            <tr key={name}>
+              <th scope="row">{name}</th>
+              {Array.from({ length: 24 }, (_, h) => {
+                const item = data.heatmap.find((c) => c.weekday === weekday && c.hour === h);
+                if (!item) return <td key={h} />;
+                const step = heatStep(item.mape, low, high);
+                return (
+                  <td
+                    key={h}
+                    className={`heat-cell heat-${step}${item === cell ? ' is-focus' : ''}`}
+                    onMouseEnter={() => {
+                      setFocus(item);
+                    }}
+                  >
+                    {item.mape.toFixed(1)}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="legend-scale">
+        {percent(low)}
+        {Array.from({ length: HEAT_STEPS }, (_, i) => (
+          <i key={i} className={`heat-${i + 1}`} />
+        ))}
+        {percent(high)} mean absolute error
+      </p>
+    </section>
+  );
+}
+
+function ErrorTimeline({ data }: { data: Backtest }) {
+  const high = Math.max(...data.days.map((d) => d.mape));
+  const worst = data.days.reduce((a, b) => (b.mape > a.mape ? b : a));
+  return (
+    <section>
+      <div className="section-head">
+        <h2>Error of every day</h2>
+        <p>
+          Worst: {shortDay(worst.day)}, <b>{percent(worst.mape, 2)}</b>
+          {worst.holiday && `, ${worst.holiday}`}
+        </p>
+      </div>
+      <div
+        className="day-bars"
+        role="img"
+        aria-label={`Daily error from ${shortDay(data.start)} to ${shortDay(data.end)}, worst ${percent(worst.mape, 2)} on ${shortDay(worst.day)}`}
+      >
+        {data.days.map((d) => (
+          <i
+            key={d.day}
+            className={d.holiday ? 'is-holiday' : undefined}
+            style={{ '--size': d.mape / high } as CSSProperties}
+            title={`${shortDay(d.day)}: ${percent(d.mape, 2)}${d.holiday ? `, ${d.holiday}` : ''}`}
+          />
+        ))}
+      </div>
+      <p className="axis-ends">
+        <span>{shortDay(data.start)}</span>
+        <span className="holiday-key">
+          <i /> public holiday
+        </span>
+        <span>{shortDay(data.end)}</span>
+      </p>
+    </section>
+  );
+}
+
+function Residuals({ data }: { data: Backtest }) {
+  const high = Math.max(...data.residuals.map((bin) => bin.share));
+  return (
+    <section>
+      <div className="section-head">
+        <h2>Too high or too low</h2>
+        <p>
+          Average bias <b>{signed(data.bias, (v) => percent(v, 2))}</b>
+        </p>
+      </div>
+      <div
+        className="histogram"
+        role="img"
+        aria-label={`Distribution of hourly errors, average ${signed(data.bias, (v) => percent(v, 2))}`}
+      >
+        {data.residuals.map((bin) => (
+          <i
+            key={bin.centre}
+            style={{ '--size': bin.share / high } as CSSProperties}
+            title={`${signed(bin.centre, percent)}: ${percent(bin.share)} of hours`}
+          />
+        ))}
+      </div>
+      <p className="axis-ends">
+        <span>{'\u2212'}10% too low</span>
+        <span>exact</span>
+        <span>+10% too high</span>
+      </p>
+    </section>
+  );
+}
+
+function Groups({ data }: { data: Backtest }) {
+  const high = Math.max(...data.groups.map((group) => group.mape));
+  return (
+    <section>
+      <div className="section-head">
+        <h2>Error by season and type of day</h2>
+      </div>
+      <ul className="bars">
+        {data.groups.map((group) => (
+          <li key={group.label}>
+            <span>{group.label}</span>
+            <i style={{ '--size': group.mape / high } as CSSProperties} />
+            <b>{percent(group.mape, 2)}</b>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function BacktestPage() {
+  const { zone, last, params, update } = useView();
+  const model = params.get('model') ?? 'ensemble';
+  const period = params.get('period') ?? '365';
+  const start = period === '365' || !last ? undefined : addDays(last, 1 - Number(period));
+  const query = useBacktest(zone, model, start);
+  const zones = useZones();
+  const scores = useLeaderboard();
+  const models = (scores.data ?? []).filter((s) => s.zone === zone);
+  const name = zones.data?.find((item) => item.key === zone)?.name ?? zone;
+
+  return (
+    <article className="page">
+      <header className="page-head page-head-tools">
+        <div>
+          <h1>Backtest, {name}</h1>
+          <p>One forecast per day, for days the models had never seen.</p>
+        </div>
+        <div className="tools">
+          <Picker
+            label="Model"
+            value={model}
+            options={models.map((m) => ({ value: m.model, label: m.label }))}
+            onChange={(value) => {
+              update({ model: value });
+            }}
+          />
+          {!isStatic && (
+            <Picker
+              label="Period"
+              value={period}
+              options={PERIODS}
+              onChange={(value) => {
+                update({ period: value });
+              }}
+            />
+          )}
+        </div>
+      </header>
+      <Loaded query={query} skeleton={<Skeleton className="skeleton-page" />}>
+        {(data) => (
+          <>
+            <dl className="figures">
+              <Figure
+                label="Mean error"
+                value={percent(data.mape, 2)}
+                detail={`${shortDay(data.start)} to ${shortDay(data.end)}`}
+              />
+              <Figure label="Days replayed" value={data.days.length} detail="one forecast each" />
+            </dl>
+            <HeatMap data={data} />
+            <ErrorTimeline data={data} />
+            <div className="columns">
+              <Residuals data={data} />
+              <Groups data={data} />
+            </div>
+          </>
+        )}
+      </Loaded>
+    </article>
+  );
+}
