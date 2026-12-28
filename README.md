@@ -31,8 +31,8 @@ cost in the year before, so 0.5 means half that error.
 | Ceuta | **2.93 %** | 5.72 % | not published | 0.61 | 81.1 % |
 | Melilla | **3.07 %** | 6.62 % | not published | 0.58 | 79.6 % |
 
-- On the peninsula the error is 67 % lower than repeating last week. The best single model reaches 1.60 %, and
-  the version for computers without a graphics card 1.73 %. 19 models were compared.
+- On the peninsula the error is 67 % lower than repeating last week. The best of the 19 models alone reaches 1.60 %, and
+  the version for computers without a graphics card 1.73 %. Every model followed the same rules.
 - The 95 % range holds 92.7 to 95.0 % of the hours, depending on the system.
 - The grid operator's curve stays more accurate. It is revised during the day it describes, while
   GridCast is fixed at 10:00 the day before ([ADR 0004](docs/adr/0004-operator-comparison.md)).
