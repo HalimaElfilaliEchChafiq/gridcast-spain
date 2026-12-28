@@ -1,6 +1,6 @@
 # 0004. The operator's curve is shown as a reference, not as a rival
 
-Date checked: 2026-12-27. Status: accepted.
+Date checked: 2026-12-28. Status: accepted.
 
 ## Context
 
@@ -22,5 +22,17 @@ The curve is revised during the day, so it knows most of the day it describes. W
 ## Consequences
 
 - Our forecast, fixed 14 to 38 hours ahead, is not expected to beat it, and the tables say so.
-- A like-for-like comparison needs the day-ahead forecast that operators send to the European
-  transparency platform. Reading it takes a personal token there.
+- The operator also fixes a forecast the day before, for the European transparency platform.
+  Energy-Charts serves it without a key. We tested it as one more member of the ensemble and left it
+  out:
+
+  | Peninsula, mean error | Without it | With it |
+  |---|---|---|
+  | Validation, 25 August to 25 December 2025 | 1.49 % | 1.31 % |
+  | Test year | 1.49 % | 1.49 % |
+
+  From December 2025 on, that series falls 5 to 16 % below the measured demand around midday and
+  matches it at night. The gap follows the sun, which suggests that it now leaves out solar
+  self-consumption; we found no notice that confirms it. It therefore describes another quantity
+  than the demand forecast here, and its error is not a fair measure of the operator's skill.
+  Correcting it now would mean tuning on the test year, so we did not.
